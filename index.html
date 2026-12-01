@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeep® DriveHub — Test Drive & Fleet Coordination</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+            50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+        }
+        .match-glow { animation: pulseGlow 2.4s infinite; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-100 via-fuchsia-50 to-amber-100 text-slate-800 selection:bg-indigo-600 selection:text-white">
+
+    <!-- VIBRANT TOP HEADER BAR -->
+    <header class="sticky top-0 z-40 bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 text-white shadow-xl border-b border-white/15">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 text-slate-950 font-black text-lg flex items-center justify-center shadow-lg ring-2 ring-white/40">
+                    JEEP
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">Jeep® DriveHub</h1>
+                        <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/25 text-amber-100 border border-amber-300/40">
+                            <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+                            Connecting Central DB...
+                        </span>
+                    </div>
+                    <p class="text-xs text-indigo-100 font-medium">Bengaluru Dealership Fleet & Same-Location Test Drive Coordinator</p>
+                </div>
+            </div>
+
+            <!-- Portal Mode Switcher & Active User Selector -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <!-- Portal Toggle Pills -->
+                <div class="bg-black/25 backdrop-blur-md p-1 rounded-2xl border border-white/20 flex items-center gap-1">
+                    <button id="btnModeFrontEnd" onclick="switchPortalMode('frontend')"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all bg-white text-indigo-800 shadow-md flex items-center gap-1.5">
+                        <span>🚗</span> Front End: Book Drive
+                    </button>
+                    <button id="btnModeBackEnd" onclick="switchPortalMode('backend')"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-white/90 hover:bg-white/15 flex items-center gap-1.5">
+                        <span>🛡️</span> Back End: Admin Control
+                    </button>
+                </div>
+
+                <!-- Active User Switcher -->
+                <div class="flex items-center gap-2 bg-white/15 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/25">
+                    <span class="text-xs font-bold text-amber-200 hidden sm:inline">Sales Exec:</span>
+                    <select id="headerUserSelect" onchange="handleActiveUserChange(this.value)"
+                        class="bg-transparent text-white font-bold text-xs sm:text-sm focus:outline-none cursor-pointer pr-1">
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE DEMO FLEET STATUS STRIP -->
+        <div class="bg-slate-950/35 backdrop-blur-md border-t border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 overflow-x-auto custom-scroll">
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Live Fleet (6 Cars):</span>
+                </div>
+                <div id="liveFleetStrip" class="flex items-center gap-2 flex-nowrap"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: FRONT END — SALES EXECUTIVE BOOKING PORTAL        -->
+        <!-- ========================================================= -->
+        <section id="frontEndPortal" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT COLUMN: 4-STEP TEST DRIVE BOOKING FORM (5 cols) -->
+            <div class="lg:col-span-5 bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-indigo-100 overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-4 text-white">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full">Sales Executive Portal</span>
+                        <span id="bookingFormUserBadge" class="text-xs font-bold text-amber-200">Booking as: Karthik Nair</span>
+                    </div>
+                    <h2 class="text-xl font-black mt-1.5">Register New Test Drive</h2>
+                    <p class="text-xs text-indigo-100 mt-0.5">Automatic Location + Vehicle match & car clash protection</p>
+                </div>
+
+                <form id="bookingForm" onsubmit="handleCreateBooking(event)" class="p-6 space-y-5">
+                    <!-- STEP 1: Customer Name & Phone -->
+                    <div>
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-indigo-900 mb-1.5">
+                            1. Customer Details
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input type="text" id="customerNameInput" required placeholder="Customer Full Name *"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold bg-slate-50/60 focus:bg-white transition">
+                            <input type="tel" id="customerPhoneInput" placeholder="Mobile (Optional, e.g. 98450...)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold bg-slate-50/60 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: Searchable Bengaluru Corporations, Districts & Manual Entry -->
+                    <div class="relative">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                                2. Test Drive Location (Bengaluru & Division)
+                            </label>
+                            <span id="selectedCorpTag" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 hidden"></span>
+                        </div>
+
+                        <!-- Quick Corporation Filter Chips -->
+                        <div class="flex flex-wrap gap-1.5 mb-2">
+                            <button type="button" onclick="filterLocationByCorp('ALL')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white shadow-sm">All</button>
+                            <button type="button" onclick="filterLocationByCorp('BCCC')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">BCCC Central</button>
+                            <button type="button" onclick="filterLocationByCorp('BNCC')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">BNCC North</button>
+                            <button type="button" onclick="filterLocationByCorp('BSCC')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">BSCC South</button>
+                            <button type="button" onclick="filterLocationByCorp('BECC')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">BECC East</button>
+                            <button type="button" onclick="filterLocationByCorp('BWCC')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">BWCC West</button>
+                            <button type="button" onclick="filterLocationByCorp('District')" class="corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100">9 Districts</button>
+                            <button type="button" onclick="enableManualLocationMode()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200">+ Others (Type)</button>
+                        </div>
+
+                        <!-- Search Input -->
+                        <div class="relative">
+                            <input type="text" id="locationSearchInput" autocomplete="off"
+                                onfocus="openLocationDropdown()" oninput="handleLocationSearchInput(this.value)"
+                                placeholder="Search ward, area, BCCC/BNCC/BSCC/BECC/BWCC, or district..."
+                                class="w-full px-3.5 py-2.5 pr-9 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold bg-slate-50/60 focus:bg-white transition">
+                            <span class="absolute right-3 top-2.5 text-slate-400 text-sm">🔍</span>
+                        </div>
+
+                        <!-- Hidden Resolved Location & Corp -->
+                        <input type="hidden" id="locationInput" required>
+                        <input type="hidden" id="locationCorpInput" value="">
+
+                        <!-- Searchable Dropdown Results -->
+                        <div id="locationDropdownList" class="hidden absolute z-30 left-0 right-0 mt-1.5 max-h-56 overflow-y-auto custom-scroll bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 divide-y divide-slate-100"></div>
+
+                        <!-- Manual Location Input Box (Shown when "Others" selected) -->
+                        <div id="manualLocationBox" class="hidden mt-2 p-3 rounded-2xl bg-amber-50 border border-amber-300">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-extrabold text-amber-900">Enter Custom Ward / Town / Landmark:</span>
+                                <button type="button" onclick="closeManualLocationMode()" class="text-[11px] font-bold text-slate-500 hover:text-slate-800">Cancel</button>
+                            </div>
+                            <input type="text" id="manualLocationText" oninput="syncManualLocation(this.value)"
+                                placeholder="e.g. Devanahalli Town, Nelamangala, Hoskote..."
+                                class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-semibold focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: Preferred Date & Time -->
+                    <div>
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-indigo-900 mb-1.5">
+                            3. Preferred Date & Time Slot
+                        </label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <input type="date" id="dateInput" required onchange="onBookingSlotOrLocationChange()"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-bold bg-slate-50/60 focus:bg-white">
+                            <input type="time" id="timeInput" required value="11:00" onchange="onBookingSlotOrLocationChange()"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-bold bg-slate-50/60 focus:bg-white">
+                        </div>
+                    </div>
+
+                    <!-- STEP 4: Select Jeep Demo Vehicle (6 Models) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                                4. Select Jeep Demo Vehicle
+                            </label>
+                            <span class="text-[11px] font-bold text-slate-500">Live Free/Busy Status</span>
+                        </div>
+                        <div id="vehicleSelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                    </div>
+
+                    <!-- LIVE ALERT BOXES (Car Clash Warning OR Strict Location + Vehicle Match) -->
+                    <div id="carClashWarningBox" class="hidden p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 text-xs space-y-2"></div>
+                    <div id="liveLocationMatchHint" class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs space-y-1.5"></div>
+
+                    <!-- SUBMIT BUTTON -->
+                    <button type="submit"
+                        class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-600 hover:to-cyan-700 text-white font-black text-sm sm:text-base shadow-lg shadow-emerald-500/30 transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                        <span>✅</span> Register Test Drive Booking
+                    </button>
+                </form>
+            </div>
+
+            <!-- RIGHT COLUMN: LIVE SCHEDULE & SAME-LOCATION + VEHICLE OPPORTUNITIES (7 cols) -->
+            <div class="lg:col-span-7 space-y-5">
+
+                <!-- KPI SUMMARY STRIP -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-white/95 rounded-2xl p-3.5 shadow-md border border-indigo-100">
+                        <div class="text-[11px] font-extrabold uppercase text-slate-400">Total Drives</div>
+                        <div id="kpiTotalBookings" class="text-2xl font-black text-indigo-700 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-2xl p-3.5 shadow-md">
+                        <div class="text-[11px] font-extrabold uppercase text-amber-100">Exact Matches</div>
+                        <div id="kpiExactMatches" class="text-2xl font-black mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white/95 rounded-2xl p-3.5 shadow-md border border-emerald-100">
+                        <div class="text-[11px] font-extrabold uppercase text-slate-400">Completed</div>
+                        <div id="kpiCompletedCount" class="text-2xl font-black text-emerald-600 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white/95 rounded-2xl p-3.5 shadow-md border border-rose-100">
+                        <div class="text-[11px] font-extrabold uppercase text-slate-400">Postponed</div>
+                        <div id="kpiPostponedCount" class="text-2xl font-black text-rose-600 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- STRICT DUAL-CONDITION MATCHING BANNER (SAME LOCATION + SAME VEHICLE) -->
+                <div id="sameLocationAlertSection" class="hidden bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 rounded-3xl p-5 border-2 border-amber-300 shadow-lg match-glow">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black shadow">⚡</span>
+                            <div>
+                                <h3 class="text-sm sm:text-base font-black text-amber-950">Same Location + Same Vehicle Alignment</h3>
+                                <p class="text-xs text-amber-800 font-medium">Both area AND Jeep model match — coordinate customers or merge in Back End</p>
+                            </div>
+                        </div>
+                        <span id="sameLocationGroupBadge" class="px-3 py-1 rounded-full text-xs font-black bg-amber-500 text-white">0 Pairs</span>
+                    </div>
+                    <div id="sameLocationCardsContainer" class="space-y-3"></div>
+                </div>
+
+                <!-- LIVE BOOKINGS SCHEDULE CARD -->
+                <div class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-slate-50 to-indigo-50/60">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-slate-900">Live Test Drive Schedule</h3>
+                            <p class="text-xs text-slate-500 font-medium">Real-time bookings across all sales executives</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="scheduleVehicleFilter" onchange="renderBookingsSchedule()"
+                                class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500">
+                                <option value="ALL">All Jeep Vehicles</option>
+                            </select>
+                            <button onclick="openWhatsappDispatchModal()"
+                                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                                <span>📲</span> WhatsApp Summary
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Pills -->
+                    <div class="px-5 py-2.5 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center gap-1.5">
+                        <button onclick="setScheduleFilter('ALL')" data-filter="ALL" class="sched-filter-btn px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-600 text-white">All Bookings</button>
+                        <button onclick="setScheduleFilter('MATCHED')" data-filter="MATCHED" class="sched-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-amber-50">⚡ Location + Vehicle Match</button>
+                        <button onclick="setScheduleFilter('UPCOMING')" data-filter="UPCOMING" class="sched-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-indigo-50">Upcoming</button>
+                        <button onclick="setScheduleFilter('COMPLETED')" data-filter="COMPLETED" class="sched-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-emerald-50">✅ Done</button>
+                    </div>
+
+                    <!-- Schedule List -->
+                    <div id="bookingsScheduleList" class="p-5 space-y-3 max-h-[620px] overflow-y-auto custom-scroll"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: BACK END — ADMIN CONTROL CENTER (PIN PROTECTED)   -->
+        <!-- ========================================================= -->
+        <section id="backEndPortal" class="hidden space-y-6">
+            <!-- Admin Header Banner -->
+            <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white rounded-3xl p-6 shadow-2xl border border-indigo-400/20 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-3 py-1 rounded-full text-xs font-black bg-amber-400 text-slate-950">ADMIN MASTER CONTROL</span>
+                        <span class="text-xs text-indigo-200 font-semibold">Full Fleet, User & Dispatch Authority</span>
+                    </div>
+                    <h2 class="text-2xl font-black mt-2">Showroom Back-End Command Center</h2>
+                    <p class="text-xs sm:text-sm text-indigo-200 mt-0.5">Add/delete sales users & demo vehicles, merge same-location drives, postpone slots, and configure Supabase sync.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="setAdminTab('fleet')"
+                        class="px-3.5 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs sm:text-sm font-black shadow-lg flex items-center gap-1.5">
+                        <span>🚙</span> + Add Demo Vehicle
+                    </button>
+                    <button onclick="setAdminTab('users')"
+                        class="px-3.5 py-2.5 rounded-2xl bg-teal-500 hover:bg-teal-600 text-white text-xs sm:text-sm font-black shadow-lg flex items-center gap-1.5">
+                        <span>👤</span> + Add Employees
+                    </button>
+                    <button onclick="setAdminTab('settings')"
+                        class="px-3.5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-black shadow-lg flex items-center gap-1.5">
+                        <span>🔐</span> Change Password
+                    </button>
+                    <button onclick="openWhatsappDispatchModal()"
+                        class="px-3.5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-black shadow-lg flex items-center gap-1.5">
+                        <span>📲</span> WhatsApp Dispatch
+                    </button>
+                    <button onclick="lockBackEndAndReturn()"
+                        class="px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-extrabold border border-white/20 flex items-center gap-1.5">
+                        <span>🔒</span> Lock Admin
+                    </button>
+                </div>
+            </div>
+
+            <!-- Admin Navigation Tabs -->
+            <div class="flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl shadow-md border border-slate-200">
+                <button onclick="setAdminTab('dispatch')" data-admin-tab="dispatch"
+                    class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-indigo-600 text-white shadow">
+                    1. Live Dispatch & Merge Control
+                </button>
+                <button onclick="setAdminTab('fleet')" data-admin-tab="fleet"
+                    class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-indigo-50">
+                    2. Add / Delete Demo Vehicles
+                </button>
+                <button onclick="setAdminTab('users')" data-admin-tab="users"
+                    class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-indigo-50">
+                    3. Add / Delete Employees
+                </button>
+                <button onclick="setAdminTab('settings')" data-admin-tab="settings"
+                    class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-indigo-50">
+                    4. Change Password & Cloud DB
+                </button>
+            </div>
+
+            <!-- TAB 1: LIVE DISPATCH, MERGE & POSTPONE CONTROL -->
+            <div id="adminTabDispatch" class="space-y-5">
+                <div id="adminSameLocationPanel" class="bg-white rounded-3xl p-6 shadow-lg border-2 border-amber-300">
+                    <h3 class="text-base font-black text-amber-950 mb-1">⚡ Exact Location + Vehicle Matches (Ready to Merge or Coordinate)</h3>
+                    <p class="text-xs text-slate-600 mb-4">Only bookings with both the exact same location AND exact same Jeep vehicle appear here.</p>
+                    <div id="adminSameLocationList" class="space-y-3"></div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                    <h3 class="text-base font-black text-slate-900 mb-4">All Scheduled Test Drives (Admin Override Controls)</h3>
+                    <div id="adminAllBookingsList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: ADD / DELETE VEHICLES (DEMO FLEET CONTROL) -->
+            <div id="adminTabFleet" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-lg border border-indigo-100">
+                    <h3 class="text-lg font-black text-slate-900 mb-1">+ Add New Jeep Demo Vehicle</h3>
+                    <p class="text-xs text-slate-500 mb-4">Added vehicles appear immediately on the Front End for all sales users.</p>
+                    <form onsubmit="handleAddNewVehicle(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Vehicle Model Name *</label>
+                            <input type="text" id="newVehicleName" required placeholder="e.g. Grand Cherokee Signature"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Trim / Transmission Subtitle</label>
+                            <input type="text" id="newVehicleTrim" placeholder="e.g. 4x4 Automatic • Demo Unit 7"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1.5">Badge Color Theme</label>
+                            <div id="vehicleColorPickerGrid" class="flex flex-wrap gap-2"></div>
+                        </div>
+                        <button type="submit"
+                            class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-sm shadow-md">
+                            + Add Vehicle to Demo Fleet
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-lg font-black text-slate-900">Active Demo Fleet</h3>
+                            <p class="text-xs text-slate-500">Toggle maintenance hold or delete demo vehicles</p>
+                        </div>
+                        <span id="adminFleetCountBadge" class="px-3 py-1 rounded-full text-xs font-black bg-indigo-100 text-indigo-700">6 Vehicles</span>
+                    </div>
+                    <div id="adminVehiclesList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- TAB 3: ADD / DELETE SALES USERS -->
+            <div id="adminTabUsers" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-lg border border-indigo-100">
+                    <h3 class="text-lg font-black text-slate-900 mb-1">+ Add New Sales Executive</h3>
+                    <p class="text-xs text-slate-500 mb-4">Add showroom staff so they can select their name on the Front End.</p>
+                    <form onsubmit="handleAddNewUser(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Sales Executive Name *</label>
+                            <input type="text" id="newUserNameInput" required placeholder="e.g. Harish Gowda"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Designation / Role</label>
+                            <input type="text" id="newUserRoleInput" placeholder="e.g. Senior Sales Consultant"
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-semibold">
+                        </div>
+                        <button type="submit"
+                            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm shadow-md">
+                            + Add Sales Team Member
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-lg font-black text-slate-900">Showroom Sales Team</h3>
+                            <p class="text-xs text-slate-500">Manage registered sales executives</p>
+                        </div>
+                        <span id="adminUsersCountBadge" class="px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-700">12 Users</span>
+                    </div>
+                    <div id="adminUsersList" class="space-y-2.5 max-h-[480px] overflow-y-auto custom-scroll"></div>
+                </div>
+            </div>
+
+            <!-- TAB 4: SUPABASE CLOUD & ADMIN PIN SETTINGS -->
+            <div id="adminTabSettings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Supabase Real-Time Cloud Connection -->
+                <div class="bg-white rounded-3xl p-6 shadow-lg border-2 border-emerald-200 space-y-4">
+                    <div class="flex items-center justify-between">
+            <!-- TAB 4: FIREBASE CLOUD & ADMIN PIN SETTINGS -->
+            <div id="adminTabSettings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Firebase Real-Time Cloud Connection -->
+                <div class="bg-white rounded-3xl p-6 shadow-lg border-2 border-amber-200 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-black text-slate-900">🔥 Firebase Cloud Firestore Sync</h3>
+                        <span id="firebasePanelStatus" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-700">Not Connected</span>
+                    </div>
+                    <p class="text-xs text-slate-600">All bookings, sales users, demo vehicles, and admin password verification sync in real time across every device using Firebase Firestore & Firebase Hosting.</p>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Firebase Web App Config (JSON or Snippet from Project Settings)</label>
+                            <textarea id="firebaseConfigJsonInput" rows="5" placeholder='{"apiKey": "AIzaSy...", "authDomain": "your-app.firebaseapp.com", "projectId": "your-app", "storageBucket": "your-app.appspot.com", "messagingSenderId": "123456", "appId": "1:123456:web:abc"}'
+                                class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-amber-500 focus:outline-none text-xs font-mono"></textarea>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="saveAndConnectFirebase()"
+                                class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-black shadow">
+                                🔥 Connect Firebase Firestore
+                            </button>
+                            <button type="button" onclick="copyFirebaseDeployGuide()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+                                📋 Copy Firebase Hosting CLI Commands
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin PIN & Sample Data Reset -->
+                <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-200 space-y-5">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">Change Server-Validated Admin Password</h3>
+                        <p class="text-xs text-slate-500 mb-3">Verified against Firebase Firestore before allowing admin access or fleet/user mutations (default: <code class="font-bold text-indigo-600">1234</code>).</p>
+                        <form onsubmit="handleUpdateAdminPin(event)" class="flex gap-2">
+                            <input type="password" id="newAdminPinInput" maxlength="16" required placeholder="New Admin Password"
+                                class="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-sm font-bold">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">
+                                Update on Firebase
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100">
+                        <h4 class="text-sm font-black text-rose-700">Reset Central Showroom Data</h4>
+                        <p class="text-xs text-slate-500 mb-3">Resets the centralized Firebase database across all connected visitors to the default 12 users, 6 Jeep vehicles, and sample bookings.</p>
+                        <button type="button" onclick="resetShowroomToDefaults()"
+                            class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black">
+                            Reset Firebase Database
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODALS (PIN, MERGE, POSTPONE, WHATSAPP REQUEST, SUMMARY)  -->
+    <!-- ========================================================= -->
+
+    <!-- 1. ADMIN PIN UNLOCK MODAL -->
+    <div id="adminPinModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-indigo-100">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl font-black mb-3">🔐</div>
+            <h3 class="text-lg font-black text-slate-900">Server-Validated Admin Login</h3>
+            <p class="text-xs text-slate-500 mt-1">Authenticates against the backend server (default: <strong>1234</strong>)</p>
+            <form onsubmit="verifyAdminPinSubmit(event)" class="mt-4 space-y-3">
+                <input type="password" id="adminPinVerifyInput" maxlength="16" required placeholder="••••"
+                    class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 focus:outline-none text-center text-xl font-black tracking-widest">
+                <p id="adminPinErrorText" class="hidden text-xs font-bold text-rose-600 text-center">Server rejected password. Please check and retry.</p>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeAdminPinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-xs text-slate-700">Cancel</button>
+                    <button type="submit" id="adminPinSubmitBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-black text-xs shadow">Verify & Unlock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. MERGE TWO EXACT MATCH DRIVES MODAL -->
+    <div id="mergeDrivesModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-amber-300 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-slate-900">🤝 Merge Same-Location & Vehicle Drives</h3>
+                <button onclick="closeMergeModal()" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+            </div>
+            <div id="mergeSummaryBanner" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">Unified Date</label>
+                    <input type="date" id="mergeDateInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">Unified Time</label>
+                    <input type="time" id="mergeTimeInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">Assigned Demo Vehicle</label>
+                <select id="mergeVehicleSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white"></select>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button type="button" onclick="closeMergeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+                <button type="button" onclick="handleConfirmMerge()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-black text-xs shadow">Confirm Merge</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. POSTPONE / RESCHEDULE DRIVE MODAL -->
+    <div id="postponeDriveModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-indigo-100 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-slate-900">🕒 Postpone / Reschedule Drive</h3>
+                <button onclick="closePostponeModal()" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+            </div>
+            <p id="postponeCustomerLabel" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-2 rounded-xl"></p>
+            <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="applyPostponePreset('plus2h')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold">+2 Hours Today</button>
+                <button type="button" onclick="applyPostponePreset('tomorrowSame')" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-900 text-xs font-extrabold">Tomorrow Same Time</button>
+                <button type="button" onclick="applyPostponePreset('tomorrowMorning')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-extrabold">Tomorrow 10:30 AM</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">New Date</label>
+                    <input type="date" id="postponeNewDate" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">New Time</label>
+                    <input type="time" id="postponeNewTime" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">Reason for Reschedule</label>
+                <input type="text" id="postponeReasonInput" placeholder="e.g. Customer requested evening slot / route alignment"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closePostponeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-xs text-slate-700">Cancel</button>
+                <button type="button" onclick="handleConfirmPostpone()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-black text-xs shadow">Save New Schedule</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. WHATSAPP CUSTOMER COORDINATION MESSAGE MODAL -->
+    <div id="whatsappCustomerModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-emerald-300 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-emerald-950">💬 WhatsApp Customer Alignment Request</h3>
+                <button onclick="closeWhatsappCustomerModal()" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+            </div>
+            <textarea id="whatsappCustomerMessageBox" rows="5"
+                class="w-full p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none"></textarea>
+            <div class="flex gap-2">
+                <button type="button" onclick="copyWhatsappTextarea('whatsappCustomerMessageBox')"
+                    class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs">📋 Copy Message</button>
+                <button type="button" onclick="launchWhatsappDirect()"
+                    class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs">📲 Open WhatsApp</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. WHATSAPP MORNING DISPATCH SUMMARY MODAL -->
+    <div id="whatsappDispatchModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-emerald-300 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-slate-900">📋 Showroom WhatsApp Dispatch Sheet</h3>
+                <button onclick="document.getElementById('whatsappDispatchModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+            </div>
+            <textarea id="whatsappDispatchTextarea" rows="10" readonly
+                class="w-full p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:outline-none"></textarea>
+            <div class="flex gap-2">
+                <button type="button" onclick="document.getElementById('whatsappDispatchModal').classList.add('hidden')"
+                    class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Close</button>
+                <button type="button" onclick="copyWhatsappTextarea('whatsappDispatchTextarea')"
+                    class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs">📋 Copy for Showroom Group</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-white/15 text-xs sm:text-sm font-bold flex items-center gap-2">
+        <span id="toastIcon">✅</span>
+        <span id="toastText">Saved</span>
+    </div>
+
+    <!-- APPLICATION SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Paste your Firebase Web App Config here before running `firebase deploy` for instant zero-config startup across all phones:
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "",
+            projectId: "",
+            storageBucket: "",
+            messagingSenderId: "",
+            appId: ""
+        };
+
+        const APP_NAMESPACE_ID = typeof __app_id !== "undefined" ? __app_id : "jeep-drivehub-bengaluru";
+        const VEHICLE_THEMES = {
+            indigo: { bg: "bg-indigo-50/90", border: "border-indigo-300", ring: "ring-indigo-500", badge: "bg-indigo-600 text-white" },
+            emerald: { bg: "bg-emerald-50/90", border: "border-emerald-300", ring: "ring-emerald-500", badge: "bg-emerald-600 text-white" },
+            cyan: { bg: "bg-cyan-50/90", border: "border-cyan-300", ring: "ring-cyan-500", badge: "bg-cyan-600 text-white" },
+            rose: { bg: "bg-rose-50/90", border: "border-rose-300", ring: "ring-rose-500", badge: "bg-rose-600 text-white" },
+            amber: { bg: "bg-amber-50/90", border: "border-amber-300", ring: "ring-amber-500", badge: "bg-amber-600 text-white" },
+            purple: { bg: "bg-purple-50/90", border: "border-purple-300", ring: "ring-purple-500", badge: "bg-purple-600 text-white" },
+            teal: { bg: "bg-teal-50/90", border: "border-teal-300", ring: "ring-teal-500", badge: "bg-teal-600 text-white" },
+            orange: { bg: "bg-orange-50/90", border: "border-orange-300", ring: "ring-orange-500", badge: "bg-orange-600 text-white" }
+        };
+
+        function getVehicleThemeStyle(colorKey) {
+            return VEHICLE_THEMES[colorKey] || VEHICLE_THEMES.indigo;
+        }
+
+        const DEFAULT_VEHICLES = [
+            { id: "veh_1", name: "Compass AT Models", trim: "Automatic • Demo Unit 1", color: "indigo", maintenance: false },
+            { id: "veh_2", name: "Compass MT Models", trim: "Manual • Demo Unit 2", color: "cyan", maintenance: false },
+            { id: "veh_3", name: "Compass AT Limited", trim: "Limited AT • Demo Unit 3", color: "purple", maintenance: false },
+            { id: "veh_4", name: "Meridian Overland", trim: "Overland 4x4 • Demo Unit 4", color: "emerald", maintenance: false },
+            { id: "veh_5", name: "Meridian Limited", trim: "Limited (O) • Demo Unit 5", color: "amber", maintenance: false },
+            { id: "veh_6", name: "Wrangler Rubicon", trim: "Rubicon 4x4 • Demo Unit 6", color: "rose", maintenance: false }
+        ];
+
+        const DEFAULT_USERS = [
+            { id: "usr_1", name: "Karthik Nair", role: "Senior Sales Consultant" },
+            { id: "usr_2", name: "Priya Menon", role: "Sales Executive" },
+            { id: "usr_3", name: "Rohan Kulkarni", role: "Sales Executive" },
+            { id: "usr_4", name: "Sneha Gowda", role: "Product Specialist" },
+            { id: "usr_5", name: "Vikram Shetty", role: "Test Drive Coordinator" },
+            { id: "usr_6", name: "Ananya Rao", role: "Sales Executive" },
+            { id: "usr_7", name: "Deepak Hegde", role: "Sales Executive" },
+            { id: "usr_8", name: "Meera Joshi", role: "Relationship Manager" },
+            { id: "usr_9", name: "Arjun Verma", role: "Sales Executive" },
+            { id: "usr_10", name: "Divya Prakash", role: "Sales Executive" },
+            { id: "usr_11", name: "Siddharth Pai", role: "Team Lead" },
+            { id: "usr_12", name: "Neha Kulkarni", role: "Sales Executive" }
+        ];
+
+        const BENGALURU_LOCATIONS_DIRECTORY = [
+            // BCCC - Bengaluru Central City Corporation
+            { name: "Shantinagar", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "C.V. Raman Nagar", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Shivajinagar", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Gandhinagar", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Chickpet", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Chamarajpet", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Indiranagar", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "MG Road / Brigade Road", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Richmond Town / Lavelle Road", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            { name: "Ulsoor / Domlur", corp: "BCCC", zone: "Bengaluru Central City Corporation" },
+            // BNCC - Bengaluru North City Corporation
+            { name: "Byatarayanapura", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Pulakeshinagar", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Sarvagnanagar", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Hebbal", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Yelahanka", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Dasarahalli (North)", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Sahakarnagar / Jakkur", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "Kalyan Nagar / Banaswadi", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            { name: "RT Nagar / Hennur", corp: "BNCC", zone: "Bengaluru North City Corporation" },
+            // BSCC - Bengaluru South City Corporation
+            { name: "Koramangala", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "HSR Layout", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "Jayanagar", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "JP Nagar", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "BTM Layout", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "Bannerghatta Road", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "Electronic City", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "Banashankari", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            { name: "Padmanabhanagar", corp: "BSCC", zone: "Bengaluru South City Corporation" },
+            // BECC - Bengaluru East City Corporation
+            { name: "Mahadevapura", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "K.R. Puram", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "Whitefield", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "Marathahalli", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "Brookefield / ITPL", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "Varthur / Hoodi", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            { name: "Bellandur / Sarjapur Road", corp: "BECC", zone: "Bengaluru East City Corporation" },
+            // BWCC - Bengaluru West City Corporation
+            { name: "Malleswaram", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Rajajinagar", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Vijayanagar", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Basavanagudi", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Yeshwanthpur", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Dasarahalli (West)", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "R.R. Nagar", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Mahalakshmi Layout", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Govindarajnagar", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            { name: "Sadashivanagar", corp: "BWCC", zone: "Bengaluru West City Corporation" },
+            // 9 Revenue Districts of Bengaluru Division
+            { name: "Bengaluru Urban District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Bengaluru Rural District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Ramanagara District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Chikkaballapur District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Kolar District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Tumakuru District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Shivamogga District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Chitradurga District", corp: "District", zone: "Bengaluru Division (Revenue District)" },
+            { name: "Davanagere District", corp: "District", zone: "Bengaluru Division (Revenue District)" }
+        ];
+
+        function buildDefaultSampleBookings() {
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+
+            return [
+                {
+                    id: "bk_seed_1",
+                    customerName: "Aarav Sharma",
+                    customerPhone: "9845011223",
+                    location: "Whitefield",
+                    locationCorp: "BECC",
+                    date: todayStr,
+                    time: "10:30",
+                    vehicleId: "veh_4",
+                    vehicleName: "Meridian Overland",
+                    bookedById: "usr_1",
+                    bookedByName: "Karthik Nair",
+                    status: "Scheduled",
+                    completed: false,
+                    mergedWith: null,
+                    postponeHistory: null,
+                    createdAt: Date.now() - 3600000
+                },
+                {
+                    id: "bk_seed_2",
+                    customerName: "Nandini Rao",
+                    customerPhone: "9880144556",
+                    location: "Whitefield",
+                    locationCorp: "BECC",
+                    date: todayStr,
+                    time: "12:00",
+                    vehicleId: "veh_4",
+                    vehicleName: "Meridian Overland",
+                    bookedById: "usr_2",
+                    bookedByName: "Priya Menon",
+                    status: "Scheduled",
+                    completed: false,
+                    mergedWith: null,
+                    postponeHistory: null,
+                    createdAt: Date.now() - 3200000
+                },
+                {
+                    id: "bk_seed_3",
+                    customerName: "Vikramaditya Joshi",
+                    customerPhone: "9900277889",
+                    location: "Hebbal",
+                    locationCorp: "BNCC",
+                    date: todayStr,
+                    time: "11:00",
+                    vehicleId: "veh_6",
+                    vehicleName: "Wrangler Rubicon",
+                    bookedById: "usr_3",
+                    bookedByName: "Rohan Kulkarni",
+                    status: "Scheduled",
+                    completed: false,
+                    mergedWith: null,
+                    postponeHistory: null,
+                    createdAt: Date.now() - 2800000
+                },
+                {
+                    id: "bk_seed_4",
+                    customerName: "Meghana Murthy",
+                    customerPhone: "9741188990",
+                    location: "Hebbal",
+                    locationCorp: "BNCC",
+                    date: tomorrowStr,
+                    time: "11:00",
+                    vehicleId: "veh_6",
+                    vehicleName: "Wrangler Rubicon",
+                    bookedById: "usr_4",
+                    bookedByName: "Sneha Gowda",
+                    status: "Scheduled",
+                    completed: false,
+                    mergedWith: null,
+                    postponeHistory: null,
+                    createdAt: Date.now() - 2400000
+                },
+                {
+                    id: "bk_seed_5",
+                    customerName: "Prashanth Shetty",
+                    customerPhone: "9844099112",
+                    location: "Koramangala",
+                    locationCorp: "BSCC",
+                    date: todayStr,
+                    time: "15:30",
+                    vehicleId: "veh_3",
+                    vehicleName: "Compass AT Limited",
+                    bookedById: "usr_6",
+                    bookedByName: "Ananya Rao",
+                    status: "Scheduled",
+                    completed: false,
+                    mergedWith: null,
+                    postponeHistory: null,
+                    createdAt: Date.now() - 1800000
+                }
+            ];
+        }
+
+        let users = [];
+        let activeUserId = "";
+        let vehicles = [];
+        let selectedVehicleId = "veh_1";
+        let bookings = [];
+        let adminSessionToken = null;
+        let adminUnlocked = false;
+        let currentPortal = "frontend";
+        let currentAdminTab = "dispatch";
+        let scheduleFilter = "ALL";
+        let activeCorpFilter = "ALL";
+        let selectedNewVehicleColor = "indigo";
+        let pendingDeleteUserId = null;
+        let pendingDeleteVehicleId = null;
+        let mergePairState = null;
+        let postponeBookingId = null;
+        let whatsappTargetBooking = null;
+        let firebaseApp = null;
+        let firebaseDb = null;
+        let firebaseAuth = null;
+        let firebaseUser = null;
+        let unsubscribeFirestore = null;
+        let backendTransport = "memory"; // "firebase" | "memory"
+        let serverFallbackPassword = "1234";
+
+        // Initialize in-memory defaults before Firebase hydrates state
+        function initializeDefaultState() {
+            users = [...DEFAULT_USERS];
+            activeUserId = users[0].id;
+            vehicles = [...DEFAULT_VEHICLES];
+            selectedVehicleId = vehicles[0].id;
+            bookings = buildDefaultSampleBookings();
+
+            const dateInp = document.getElementById("dateInput");
+            if (dateInp && !dateInp.value) {
+                dateInp.value = new Date().toISOString().slice(0, 10);
+            }
+        }
+
+        function getCentralStateDocRef() {
+            return doc(firebaseDb, "artifacts", APP_NAMESPACE_ID, "public", "data", "drivehub_state", "showroom_main");
+        }
+
+        function getAdminSecretDocRef() {
+            return doc(firebaseDb, "artifacts", APP_NAMESPACE_ID, "public", "data", "drivehub_security", "admin_config");
+        }
+
+        // Centralized Firebase Firestore Persistence Layer
+        async function persistAllState({ requiresAdmin = false } = {}) {
+            if (requiresAdmin && (!adminUnlocked || !adminSessionToken)) {
+                showToast("Server Admin authentication required for this change.", "🔒");
+                return false;
+            }
+
+            const stateSnapshot = {
+                users,
+                vehicles,
+                bookings,
+                updatedAt: Date.now()
+            };
+
+            if (backendTransport === "firebase" && firebaseDb && firebaseUser) {
+                try {
+                    await setDoc(getCentralStateDocRef(), stateSnapshot, { merge: true });
+                    return true;
+                } catch (err) {
+                    console.error("Firebase Firestore write failed:", err);
+                    showToast("Firebase Firestore sync error. Check Firestore rules.", "⚠️");
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        async function initCloudBackend() {
+            initializeDefaultState();
+
+            // 1. Check environment-injected Firebase config first, then DEFAULT_FIREBASE_CONFIG
+            let activeConfig = null;
+            if (typeof __firebase_config !== "undefined" && __firebase_config) {
+                try {
+                    activeConfig = JSON.parse(__firebase_config);
+                } catch (e) {
+                    console.error("Invalid __firebase_config:", e);
+                }
+            } else if (DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
+                activeConfig = DEFAULT_FIREBASE_CONFIG;
+            }
+
+            if (activeConfig && activeConfig.apiKey && activeConfig.projectId) {
+                const cfgBox = document.getElementById("firebaseConfigJsonInput");
+                if (cfgBox) cfgBox.value = JSON.stringify(activeConfig, null, 2);
+                await connectToFirebase(activeConfig, true);
+                renderAll();
+                return;
+            }
+
+            updateSyncStatusUI("Firebase Ready (Paste Config in Admin)", false);
+            renderAll();
+        }
+
+        function updateSyncStatusUI(label, connected) {
+            const badge = document.getElementById("cloudSyncBadge");
+            if (badge) {
+                badge.className = connected
+                    ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-100 border border-emerald-300/40"
+                    : "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-100 border border-amber-300/40";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full ${connected ? "bg-emerald-300" : "bg-amber-300"} animate-ping"></span> ${label}`;
+            }
+            const panelStatus = document.getElementById("firebasePanelStatus");
+            if (panelStatus) {
+                panelStatus.textContent = connected ? label : "Not Connected";
+                panelStatus.className = connected
+                    ? "px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"
+                    : "px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-700";
+            }
+        }
+
+        async function connectToFirebase(configObj, silent = false) {
+            try {
+                if (unsubscribeFirestore) {
+                    unsubscribeFirestore();
+                    unsubscribeFirestore = null;
+                }
+
+                firebaseApp = initializeApp(configObj, "drivehub_" + Date.now());
+                firebaseAuth = getAuth(firebaseApp);
+                firebaseDb = getFirestore(firebaseApp);
+
+                // Authenticate before any Firestore read/write
+                if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(firebaseAuth, __initial_auth_token);
+                    firebaseUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(firebaseAuth);
+                    firebaseUser = cred.user;
+                }
+
+                if (!firebaseUser) throw new Error("Firebase authentication did not return a user.");
+
+                const stateRef = getCentralStateDocRef();
+                const snap = await getDoc(stateRef);
+
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (Array.isArray(data.users) && data.users.length) users = data.users;
+                    if (Array.isArray(data.vehicles) && data.vehicles.length) vehicles = data.vehicles;
+                    if (Array.isArray(data.bookings)) bookings = data.bookings;
+                    if (!users.some(u => u.id === activeUserId)) activeUserId = users[0].id;
+                } else {
+                    await setDoc(stateRef, {
+                        users,
+                        vehicles,
+                        bookings,
+                        updatedAt: Date.now()
+                    });
+                }
+
+                // Ensure server-side admin password document exists in Firestore
+                const adminRef = getAdminSecretDocRef();
+                const adminSnap = await getDoc(adminRef);
+                if (!adminSnap.exists()) {
+                    await setDoc(adminRef, {
+                        adminPassword: serverFallbackPassword,
+                        updatedAt: Date.now()
+                    });
+                }
+
+                backendTransport = "firebase";
+
+                // Real-time Firestore listener across all connected phones & laptops
+                unsubscribeFirestore = onSnapshot(
+                    stateRef,
+                    (docSnap) => {
+                        if (!docSnap.exists()) return;
+                        const next = docSnap.data();
+                        if (Array.isArray(next.users) && next.users.length) users = next.users;
+                        if (Array.isArray(next.vehicles) && next.vehicles.length) vehicles = next.vehicles;
+                        if (Array.isArray(next.bookings)) bookings = next.bookings;
+                        if (!users.some(u => u.id === activeUserId)) activeUserId = users[0].id;
+                        renderAll();
+                    },
+                    (err) => {
+                        console.error("Firestore real-time listener error:", err);
+                    }
+                );
+
+                updateSyncStatusUI("Firebase Live Sync", true);
+                if (!silent) showToast("Connected to Firebase Cloud Firestore!", "🔥");
+                renderAll();
+            } catch (err) {
+                console.error("Firebase connection error:", err);
+                firebaseDb = null;
+                backendTransport = "memory";
+                if (!silent) showToast("Firebase connection failed. Check Web Config & Firestore Rules.", "⚠️");
+            }
+        }
+
+        function parseFirebaseConfigInput(rawText) {
+            const trimmed = rawText.trim();
+            if (!trimmed) return null;
+            // Support either pure JSON or pasted JS `const firebaseConfig = { ... };`
+            const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) return null;
+            try {
+                return JSON.parse(jsonMatch[0]);
+            } catch {
+                // Convert unquoted JS object keys (apiKey: "...") to valid JSON
+                const normalized = jsonMatch[0]
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"')
+                    .replace(/,\s*}/g, '}');
+                return JSON.parse(normalized);
+            }
+        }
+
+        function saveAndConnectFirebase() {
+            const raw = document.getElementById("firebaseConfigJsonInput").value;
+            try {
+                const parsed = parseFirebaseConfigInput(raw);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    showToast("Paste a valid Firebase Web Config containing apiKey & projectId.", "⚠️");
+                    return;
+                }
+                connectToFirebase(parsed, false);
+            } catch {
+                showToast("Could not parse Firebase Config. Paste the firebaseConfig object.", "⚠️");
+            }
+        }
+
+        function copyFirebaseDeployGuide() {
+            const guide = `# 1. Install Firebase CLI (one time)
+npm install -g firebase-tools
+
+# 2. Login & initialize Hosting in the folder containing index.html
+firebase login
+firebase init hosting
+# -> Select your Firebase project
+# -> Public directory: . (current folder)
+# -> Configure as single-page app: Yes
+# -> Overwrite index.html: No
+
+# 3. Deploy live to *.web.app
+firebase deploy --only hosting`;
+            const temp = document.createElement("textarea");
+            temp.value = guide;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+            showToast("Firebase Hosting CLI commands copied!", "📋");
+        }
+
+        // PORTAL & FIREBASE-VALIDATED ADMIN AUTHENTICATION
+        function switchPortalMode(mode) {
+            if (mode === "backend" && (!adminUnlocked || !adminSessionToken)) {
+                document.getElementById("adminPinErrorText").classList.add("hidden");
+                document.getElementById("adminPinVerifyInput").value = "";
+                document.getElementById("adminPinModal").classList.remove("hidden");
+                setTimeout(() => document.getElementById("adminPinVerifyInput").focus(), 60);
+                return;
+            }
+            currentPortal = mode;
+            const frontEl = document.getElementById("frontEndPortal");
+            const backEl = document.getElementById("backEndPortal");
+            const btnFront = document.getElementById("btnModeFrontEnd");
+            const btnBack = document.getElementById("btnModeBackEnd");
+
+            if (mode === "backend") {
+                frontEl.classList.add("hidden");
+                backEl.classList.remove("hidden");
+                btnBack.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all bg-amber-400 text-slate-950 shadow-md flex items-center gap-1.5";
+                btnFront.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-white/90 hover:bg-white/15 flex items-center gap-1.5";
+            } else {
+                backEl.classList.add("hidden");
+                frontEl.classList.remove("hidden");
+                btnFront.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all bg-white text-indigo-800 shadow-md flex items-center gap-1.5";
+                btnBack.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-white/90 hover:bg-white/15 flex items-center gap-1.5";
+            }
+            renderAll();
+        }
+
+        function closeAdminPinModal() {
+            document.getElementById("adminPinModal").classList.add("hidden");
+        }
+
+        async function verifyAdminPinSubmit(e) {
+            e.preventDefault();
+            const entered = document.getElementById("adminPinVerifyInput").value.trim();
+            const submitBtn = document.getElementById("adminPinSubmitBtn");
+            const errEl = document.getElementById("adminPinErrorText");
+            errEl.classList.add("hidden");
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Verifying...";
+
+            try {
+                // 1. Validate against Firebase Firestore Admin Security Document
+                if (backendTransport === "firebase" && firebaseDb && firebaseUser) {
+                    const adminSnap = await getDoc(getAdminSecretDocRef());
+                    const storedPass = adminSnap.exists() ? adminSnap.data().adminPassword : serverFallbackPassword;
+                    if (entered === storedPass) {
+                        adminSessionToken = "fb_admin_" + firebaseUser.uid + "_" + Date.now();
+                        adminUnlocked = true;
+                        closeAdminPinModal();
+                        switchPortalMode("backend");
+                        showToast("Firebase verified Admin session!", "🔓");
+                        return;
+                    }
+                    errEl.classList.remove("hidden");
+                    return;
+                }
+
+                // 2. Session preview fallback when Firebase config is not yet connected
+                if (entered === serverFallbackPassword) {
+                    adminSessionToken = "preview_session_" + Date.now();
+                    adminUnlocked = true;
+                    closeAdminPinModal();
+                    switchPortalMode("backend");
+                    showToast("Admin unlocked (Connect Firebase in Tab 4 for live sync)", "🔓");
+                } else {
+                    errEl.classList.remove("hidden");
+                }
+            } catch (err) {
+                console.error("Admin auth error:", err);
+                errEl.textContent = "Firebase verification error. Check Firestore rules.";
+                errEl.classList.remove("hidden");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Verify & Unlock";
+            }
+        }
+
+        function lockBackEndAndReturn() {
+            adminUnlocked = false;
+            adminSessionToken = null;
+            switchPortalMode("frontend");
+            showToast("Admin session terminated. Switched to Front End.", "🔒");
+        }
+
+        function setAdminTab(tabKey) {
+            currentAdminTab = tabKey;
+            document.querySelectorAll(".admin-tab-btn").forEach(btn => {
+                const isTarget = btn.dataset.adminTab === tabKey;
+                btn.className = isTarget
+                    ? "admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-indigo-600 text-white shadow"
+                    : "admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-indigo-50";
+            });
+            document.getElementById("adminTabDispatch").classList.toggle("hidden", tabKey !== "dispatch");
+            document.getElementById("adminTabFleet").classList.toggle("hidden", tabKey !== "fleet");
+            document.getElementById("adminTabUsers").classList.toggle("hidden", tabKey !== "users");
+            document.getElementById("adminTabSettings").classList.toggle("hidden", tabKey !== "settings");
+            renderAll();
+        }
+
+        async function handleUpdateAdminPin(e) {
+            e.preventDefault();
+            if (!adminUnlocked || !adminSessionToken) {
+                showToast("Authenticate as Admin first.", "🔒");
+                return;
+            }
+            const nextPin = document.getElementById("newAdminPinInput").value.trim();
+            if (nextPin.length < 4) {
+                showToast("Password must be at least 4 characters.", "⚠️");
+                return;
+            }
+
+            if (backendTransport === "firebase" && firebaseDb && firebaseUser) {
+                try {
+                    await setDoc(getAdminSecretDocRef(), {
+                        adminPassword: nextPin,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                } catch (err) {
+                    console.error("Firebase password update failed:", err);
+                    showToast("Firebase rejected password update.", "🔒");
+                    return;
+                }
+            } else {
+                serverFallbackPassword = nextPin;
+            }
+
+            document.getElementById("newAdminPinInput").value = "";
+            showToast("Admin password updated in Firebase Firestore!", "🔐");
+        }
+
+        async function resetShowroomToDefaults() {
+            users = [...DEFAULT_USERS];
+            activeUserId = users[0].id;
+            vehicles = [...DEFAULT_VEHICLES];
+            selectedVehicleId = vehicles[0].id;
+            bookings = buildDefaultSampleBookings();
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast("Central showroom database reset to defaults.", "🔄");
+            }
+        }
+
+        // USER & FLEET MANAGEMENT (SERVER-ENFORCED ADMIN MUTATIONS)
+        function handleActiveUserChange(userId) {
+            activeUserId = userId;
+            renderHeaderAndUserBadges();
+        }
+
+        async function handleAddNewUser(e) {
+            e.preventDefault();
+            const name = document.getElementById("newUserNameInput").value.trim();
+            const role = document.getElementById("newUserRoleInput").value.trim() || "Sales Executive";
+            if (!name) return;
+            users.push({ id: "usr_" + Date.now(), name, role });
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                document.getElementById("newUserNameInput").value = "";
+                document.getElementById("newUserRoleInput").value = "";
+                renderAll();
+                showToast(`${name} synced to Central Sales Team!`, "👤");
+            }
+        }
+
+        function requestDeleteUser(id) {
+            if (users.length <= 1) {
+                showToast("At least 1 sales user must remain.", "⚠️");
+                return;
+            }
+            pendingDeleteUserId = id;
+            renderAdminUsersList();
+        }
+
+        function cancelDeleteUser() {
+            pendingDeleteUserId = null;
+            renderAdminUsersList();
+        }
+
+        async function confirmDeleteUser(id) {
+            users = users.filter(u => u.id !== id);
+            if (!users.some(u => u.id === activeUserId)) {
+                activeUserId = users[0].id;
+            }
+            pendingDeleteUserId = null;
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast("Sales user removed across all devices.", "🗑️");
+            }
+        }
+
+        function selectVehicleColor(colorKey) {
+            selectedNewVehicleColor = colorKey;
+            renderVehicleColorPicker();
+        }
+
+        function renderVehicleColorPicker() {
+            const container = document.getElementById("vehicleColorPickerGrid");
+            if (!container) return;
+            container.innerHTML = Object.keys(VEHICLE_THEMES).map(key => {
+                const st = VEHICLE_THEMES[key];
+                const active = selectedNewVehicleColor === key ? "ring-2 ring-offset-2 ring-slate-900 scale-105" : "opacity-80 hover:opacity-100";
+                return `<button type="button" onclick="selectVehicleColor('${key}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold capitalize ${st.badge} ${active} transition">${key}</button>`;
+            }).join("");
+        }
+
+        async function handleAddNewVehicle(e) {
+            e.preventDefault();
+            const name = document.getElementById("newVehicleName").value.trim();
+            const trim = document.getElementById("newVehicleTrim").value.trim() || "Demo Fleet Unit";
+            if (!name) return;
+            vehicles.push({
+                id: "veh_" + Date.now(),
+                name,
+                trim,
+                color: selectedNewVehicleColor,
+                maintenance: false
+            });
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                document.getElementById("newVehicleName").value = "";
+                document.getElementById("newVehicleTrim").value = "";
+                renderAll();
+                showToast(`${name} synced to Central Demo Fleet!`, "🚙");
+            }
+        }
+
+        async function toggleVehicleMaintenance(id) {
+            const v = vehicles.find(item => item.id === id);
+            if (!v) return;
+            v.maintenance = !v.maintenance;
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast(`${v.name} marked ${v.maintenance ? "On Maintenance" : "Active"}`, "🛠️");
+            }
+        }
+
+        function requestDeleteVehicle(id) {
+            if (vehicles.length <= 1) {
+                showToast("At least 1 demo vehicle must remain.", "⚠️");
+                return;
+            }
+            pendingDeleteVehicleId = id;
+            renderAdminVehiclesList();
+        }
+
+        function cancelDeleteVehicle() {
+            pendingDeleteVehicleId = null;
+            renderAdminVehiclesList();
+        }
+
+        async function confirmDeleteVehicle(id) {
+            vehicles = vehicles.filter(v => v.id !== id);
+            if (!vehicles.some(v => v.id === selectedVehicleId)) {
+                selectedVehicleId = vehicles[0].id;
+            }
+            pendingDeleteVehicleId = null;
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast("Vehicle removed across all devices.", "🗑️");
+            }
+        }
+
+        // BENGALURU LOCATION SEARCH & MANUAL ENTRY
+        function filterLocationByCorp(corp) {
+            activeCorpFilter = corp;
+            document.querySelectorAll(".corp-chip").forEach(btn => {
+                const matches = (corp === "ALL" && btn.textContent === "All") || btn.textContent.startsWith(corp) || (corp === "District" && btn.textContent.includes("9 Districts"));
+                btn.className = matches
+                    ? "corp-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white shadow-sm"
+                    : "corp-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-indigo-100";
+            });
+            openLocationDropdown();
+        }
+
+        function openLocationDropdown() {
+            const query = document.getElementById("locationSearchInput").value.trim().toLowerCase();
+            renderLocationDropdown(query);
+            document.getElementById("locationDropdownList").classList.remove("hidden");
+        }
+
+        function handleLocationSearchInput(val) {
+            document.getElementById("locationInput").value = val.trim();
+            document.getElementById("locationCorpInput").value = "";
+            document.getElementById("selectedCorpTag").classList.add("hidden");
+            openLocationDropdown();
+            onBookingSlotOrLocationChange();
+        }
+
+        function renderLocationDropdown(query) {
+            const listEl = document.getElementById("locationDropdownList");
+            const filtered = BENGALURU_LOCATIONS_DIRECTORY.filter(item => {
+                const corpOk = activeCorpFilter === "ALL" || item.corp === activeCorpFilter;
+                const textOk = !query || item.name.toLowerCase().includes(query) || item.corp.toLowerCase().includes(query) || item.zone.toLowerCase().includes(query);
+                return corpOk && textOk;
+            });
+
+            let html = filtered.map(item => `
+                <button type="button" onclick="selectDirectoryLocation('${item.name.replace(/'/g, "\\'")}', '${item.corp}')"
+                    class="w-full text-left px-3.5 py-2.5 hover:bg-indigo-50 flex items-center justify-between gap-2 transition">
+                    <div>
+                        <div class="text-xs font-extrabold text-slate-900">${item.name}</div>
+                        <div class="text-[11px] text-slate-500">${item.zone}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-indigo-100 text-indigo-800 shrink-0">${item.corp}</span>
+                </button>
+            `).join("");
+
+            html += `
+                <button type="button" onclick="enableManualLocationMode()"
+                    class="w-full text-left px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold text-xs flex items-center justify-between">
+                    <span>✍️ Others — Type Custom Location Manually</span>
+                    <span class="text-[10px] uppercase tracking-wider">Manual</span>
+                </button>
+            `;
+            listEl.innerHTML = html;
+        }
+
+        function selectDirectoryLocation(name, corp) {
+            document.getElementById("locationSearchInput").value = name;
+            document.getElementById("locationInput").value = name;
+            document.getElementById("locationCorpInput").value = corp;
+            const tag = document.getElementById("selectedCorpTag");
+            tag.textContent = corp;
+            tag.classList.remove("hidden");
+            document.getElementById("locationDropdownList").classList.add("hidden");
+            document.getElementById("manualLocationBox").classList.add("hidden");
+            onBookingSlotOrLocationChange();
+        }
+
+        function enableManualLocationMode() {
+            document.getElementById("locationDropdownList").classList.add("hidden");
+            document.getElementById("manualLocationBox").classList.remove("hidden");
+            const manualInp = document.getElementById("manualLocationText");
+            manualInp.focus();
+            if (manualInp.value.trim()) syncManualLocation(manualInp.value);
+        }
+
+        function closeManualLocationMode() {
+            document.getElementById("manualLocationBox").classList.add("hidden");
+        }
+
+        function syncManualLocation(val) {
+            const clean = val.trim();
+            document.getElementById("locationSearchInput").value = clean;
+            document.getElementById("locationInput").value = clean;
+            document.getElementById("locationCorpInput").value = "Custom";
+            const tag = document.getElementById("selectedCorpTag");
+            tag.textContent = "Custom Area";
+            tag.classList.remove("hidden");
+            onBookingSlotOrLocationChange();
+        }
+
+        // VEHICLE SELECTION, CLASH CHECK & STRICT LOCATION + VEHICLE MATCHING
+        function selectVehicle(vehId) {
+            selectedVehicleId = vehId;
+            renderVehicleSelectorGrid();
+            onBookingSlotOrLocationChange();
+        }
+
+        function timeToMinutes(tStr) {
+            if (!tStr || !tStr.includes(":")) return 0;
+            const [h, m] = tStr.split(":").map(Number);
+            return h * 60 + m;
+        }
+
+        function onBookingSlotOrLocationChange() {
+            renderVehicleSelectorGrid();
+            const loc = document.getElementById("locationInput").value.trim().toLowerCase();
+            const dateVal = document.getElementById("dateInput").value;
+            const timeVal = document.getElementById("timeInput").value;
+            const veh = vehicles.find(v => v.id === selectedVehicleId);
+
+            // 1. Check Car Clash (Same Vehicle within ±90 mins on Same Date in a DIFFERENT location)
+            const clashBox = document.getElementById("carClashWarningBox");
+            if (veh && dateVal && timeVal) {
+                const reqMins = timeToMinutes(timeVal);
+                const clash = bookings.find(b =>
+                    !b.completed &&
+                    b.vehicleId === veh.id &&
+                    b.date === dateVal &&
+                    Math.abs(timeToMinutes(b.time) - reqMins) < 90 &&
+                    b.location.trim().toLowerCase() !== loc
+                );
+                if (clash) {
+                    const freeAlt = vehicles.find(alt => !alt.maintenance && alt.id !== veh.id && !bookings.some(b => !b.completed && b.vehicleId === alt.id && b.date === dateVal && Math.abs(timeToMinutes(b.time) - reqMins) < 90));
+                    clashBox.innerHTML = `
+                        <div class="font-black text-rose-900">🚨 Car Clash Alert: ${veh.name} is Busy!</div>
+                        <div>Already booked for <strong>${clash.customerName}</strong> in <strong>${clash.location}</strong> at <strong>${formatPrettyTime(clash.time)}</strong> (${clash.bookedByName}).</div>
+                        ${freeAlt ? `<button type="button" onclick="selectVehicle('${freeAlt.id}')" class="mt-1 px-3 py-1.5 rounded-xl bg-rose-600 text-white font-extrabold text-[11px]">Switch to Free ${freeAlt.name}</button>` : ""}
+                    `;
+                    clashBox.classList.remove("hidden");
+                } else {
+                    clashBox.classList.add("hidden");
+                }
+            } else {
+                clashBox.classList.add("hidden");
+            }
+
+            // 2. Strict Dual-Condition Hint (BOTH Location AND Vehicle must match)
+            const matchBox = document.getElementById("liveLocationMatchHint");
+            if (loc && veh) {
+                const exactMatches = bookings.filter(b =>
+                    !b.completed &&
+                    b.location.trim().toLowerCase() === loc &&
+                    b.vehicleId === veh.id
+                );
+                if (exactMatches.length > 0) {
+                    const first = exactMatches[0];
+                    matchBox.innerHTML = `
+                        <div class="font-black text-amber-950">⚡ Exact Location + Vehicle Match Found!</div>
+                        <div><strong>${first.bookedByName}</strong> already booked <strong>${veh.name}</strong> in <strong>${first.location}</strong> (${formatPrettyDate(first.date)} at ${formatPrettyTime(first.time)}). Registering this will link both drives for easy route alignment!</div>
+                    `;
+                    matchBox.classList.remove("hidden");
+                } else {
+                    matchBox.classList.add("hidden");
+                }
+            } else {
+                matchBox.classList.add("hidden");
+            }
+        }
+
+        async function handleCreateBooking(e) {
+            e.preventDefault();
+            const customerName = document.getElementById("customerNameInput").value.trim();
+            const customerPhone = document.getElementById("customerPhoneInput").value.trim();
+            const location = document.getElementById("locationInput").value.trim() || document.getElementById("locationSearchInput").value.trim();
+            const locationCorp = document.getElementById("locationCorpInput").value || "Bengaluru";
+            const date = document.getElementById("dateInput").value;
+            const time = document.getElementById("timeInput").value;
+            const veh = vehicles.find(v => v.id === selectedVehicleId) || vehicles[0];
+            const exec = users.find(u => u.id === activeUserId) || users[0];
+
+            if (!customerName || !location || !date || !time) {
+                showToast("Please complete Customer, Location, Date & Time.", "⚠️");
+                return;
+            }
+            if (veh.maintenance) {
+                showToast(`${veh.name} is currently on maintenance hold.`, "🛠️");
+                return;
+            }
+
+            bookings.unshift({
+                id: "bk_" + Date.now(),
+                customerName,
+                customerPhone,
+                location,
+                locationCorp,
+                date,
+                time,
+                vehicleId: veh.id,
+                vehicleName: veh.name,
+                bookedById: exec.id,
+                bookedByName: exec.name,
+                status: "Scheduled",
+                completed: false,
+                mergedWith: null,
+                postponeHistory: null,
+                createdAt: Date.now()
+            });
+
+            document.getElementById("customerNameInput").value = "";
+            document.getElementById("customerPhoneInput").value = "";
+            document.getElementById("locationSearchInput").value = "";
+            document.getElementById("locationInput").value = "";
+            document.getElementById("selectedCorpTag").classList.add("hidden");
+            document.getElementById("manualLocationBox").classList.add("hidden");
+            document.getElementById("carClashWarningBox").classList.add("hidden");
+            document.getElementById("liveLocationMatchHint").classList.add("hidden");
+
+            await persistAllState({ requiresAdmin: false });
+            renderAll();
+            showToast(`Test drive registered for ${customerName} (${veh.name})!`, "✅");
+        }
+
+        // STRICT DUAL-CONDITION MATCHING ENGINE (LOCATION + VEHICLE)
+        function analyzeExactLocationAndVehicleGroups() {
+            const active = bookings.filter(b => !b.completed && !b.mergedWith);
+            const map = new Map();
+
+            active.forEach(b => {
+                const key = `${b.location.trim().toLowerCase()}__${b.vehicleId}`;
+                if (!map.has(key)) map.set(key, []);
+                map.get(key).push(b);
+            });
+
+            const groups = [];
+            map.forEach((items, key) => {
+                if (items.length >= 2) {
+                    const dates = new Set(items.map(i => i.date));
+                    const times = new Set(items.map(i => `${i.date}_${i.time}`));
+                    let timingBadge = "Different Dates • Same Area & Car";
+                    if (times.size === 1) timingBadge = "Same Date & Time • Same Area & Car";
+                    else if (dates.size === 1) timingBadge = "Same Date • Different Time";
+
+                    groups.push({
+                        key,
+                        location: items[0].location,
+                        locationCorp: items[0].locationCorp,
+                        vehicleId: items[0].vehicleId,
+                        vehicleName: items[0].vehicleName,
+                        timingBadge,
+                        items
+                    });
+                }
+            });
+            return groups;
+        }
+
+        // MERGE, UNMERGE, POSTPONE & WHATSAPP ACTIONS
+        function openMergeModal(bookingIdA, bookingIdB) {
+            const b1 = bookings.find(b => b.id === bookingIdA);
+            const b2 = bookings.find(b => b.id === bookingIdB);
+            if (!b1 || !b2) return;
+            mergePairState = { b1, b2 };
+
+            document.getElementById("mergeSummaryBanner").innerHTML = `
+                <div><strong>Drive 1:</strong> ${b1.customerName} (${b1.bookedByName}) — ${formatPrettyDate(b1.date)} at ${formatPrettyTime(b1.time)}</div>
+                <div><strong>Drive 2:</strong> ${b2.customerName} (${b2.bookedByName}) — ${formatPrettyDate(b2.date)} at ${formatPrettyTime(b2.time)}</div>
+                <div class="pt-1 font-extrabold text-amber-900">📍 Shared Area: ${b1.location} &nbsp;|&nbsp; 🚙 Shared Vehicle: ${b1.vehicleName}</div>
+            `;
+            document.getElementById("mergeDateInput").value = b1.date;
+            document.getElementById("mergeTimeInput").value = b1.time;
+
+            const sel = document.getElementById("mergeVehicleSelect");
+            sel.innerHTML = vehicles.map(v => `<option value="${v.id}" ${v.id === b1.vehicleId ? "selected" : ""}>${v.name}</option>`).join("");
+            document.getElementById("mergeDrivesModal").classList.remove("hidden");
+        }
+
+        function closeMergeModal() {
+            document.getElementById("mergeDrivesModal").classList.add("hidden");
+            mergePairState = null;
+        }
+
+        async function handleConfirmMerge() {
+            if (!mergePairState) return;
+            const { b1, b2 } = mergePairState;
+            const newDate = document.getElementById("mergeDateInput").value;
+            const newTime = document.getElementById("mergeTimeInput").value;
+            const vehId = document.getElementById("mergeVehicleSelect").value;
+            const veh = vehicles.find(v => v.id === vehId) || vehicles[0];
+
+            b1.date = newDate;
+            b1.time = newTime;
+            b1.vehicleId = veh.id;
+            b1.vehicleName = veh.name;
+            b1.status = "Merged Route";
+            b1.mergedWith = {
+                partnerId: b2.id,
+                partnerCustomer: b2.customerName,
+                partnerExec: b2.bookedByName
+            };
+
+            b2.date = newDate;
+            b2.time = newTime;
+            b2.vehicleId = veh.id;
+            b2.vehicleName = veh.name;
+            b2.status = "Merged into #" + b1.customerName;
+            b2.mergedWith = {
+                primaryId: b1.id,
+                primaryCustomer: b1.customerName
+            };
+
+            closeMergeModal();
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast(`Merged ${b1.customerName} & ${b2.customerName} in ${b1.location}!`, "🤝");
+            }
+        }
+
+        async function unmergeBooking(bookingId) {
+            const target = bookings.find(b => b.id === bookingId);
+            if (!target || !target.mergedWith) return;
+            const otherId = target.mergedWith.partnerId || target.mergedWith.primaryId;
+            const other = bookings.find(b => b.id === otherId);
+
+            target.mergedWith = null;
+            target.status = "Scheduled";
+            if (other) {
+                other.mergedWith = null;
+                other.status = "Scheduled";
+            }
+            const ok = await persistAllState({ requiresAdmin: currentPortal === "backend" });
+            if (ok) {
+                renderAll();
+                showToast("Drives unmerged back into individual bookings.", "↩️");
+            }
+        }
+
+        function openPostponeModal(bookingId) {
+            const b = bookings.find(item => item.id === bookingId);
+            if (!b) return;
+            postponeBookingId = bookingId;
+            document.getElementById("postponeCustomerLabel").textContent = `${b.customerName} • ${b.vehicleName} (${b.location})`;
+            document.getElementById("postponeNewDate").value = b.date;
+            document.getElementById("postponeNewTime").value = b.time;
+            document.getElementById("postponeReasonInput").value = "";
+            document.getElementById("postponeDriveModal").classList.remove("hidden");
+        }
+
+        function closePostponeModal() {
+            document.getElementById("postponeDriveModal").classList.add("hidden");
+            postponeBookingId = null;
+        }
+
+        function applyPostponePreset(preset) {
+            const b = bookings.find(item => item.id === postponeBookingId);
+            if (!b) return;
+            if (preset === "plus2h") {
+                const [h, m] = (b.time || "11:00").split(":").map(Number);
+                const nextH = Math.min(20, h + 2);
+                document.getElementById("postponeNewDate").value = b.date;
+                document.getElementById("postponeNewTime").value = `${String(nextH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+            } else if (preset === "tomorrowSame" || preset === "tomorrowMorning") {
+                const d = new Date((b.date || new Date().toISOString().slice(0, 10)) + "T00:00:00");
+                d.setDate(d.getDate() + 1);
+                document.getElementById("postponeNewDate").value = d.toISOString().slice(0, 10);
+                document.getElementById("postponeNewTime").value = preset === "tomorrowMorning" ? "10:30" : b.time;
+            }
+        }
+
+        async function handleConfirmPostpone() {
+            const b = bookings.find(item => item.id === postponeBookingId);
+            if (!b) return;
+            const prevSummary = `${formatPrettyDate(b.date)} ${formatPrettyTime(b.time)}`;
+            b.date = document.getElementById("postponeNewDate").value;
+            b.time = document.getElementById("postponeNewTime").value;
+            b.status = "Postponed";
+            b.postponeHistory = {
+                from: prevSummary,
+                reason: document.getElementById("postponeReasonInput").value.trim() || "Rescheduled"
+            };
+            closePostponeModal();
+            await persistAllState({ requiresAdmin: currentPortal === "backend" });
+            renderAll();
+            showToast(`Rescheduled ${b.customerName} to ${formatPrettyDate(b.date)} ${formatPrettyTime(b.time)}`, "🕒");
+        }
+
+        function openWhatsappCustomerModal(bookingId, anchorBookingId) {
+            const target = bookings.find(b => b.id === bookingId);
+            const anchor = bookings.find(b => b.id === anchorBookingId) || target;
+            if (!target) return;
+            whatsappTargetBooking = target;
+
+            const msg = `Hi ${target.customerName}, greetings from Jeep® Showroom Bengaluru! Our ${target.vehicleName} demo team is already scheduled in ${target.location} on ${formatPrettyDate(anchor.date)} around ${formatPrettyTime(anchor.time)}. Would it be convenient if we align your doorstep test drive right around that slot so we can offer you priority service?`;
+            document.getElementById("whatsappCustomerMessageBox").value = msg;
+            document.getElementById("whatsappCustomerModal").classList.remove("hidden");
+        }
+
+        function closeWhatsappCustomerModal() {
+            document.getElementById("whatsappCustomerModal").classList.add("hidden");
+            whatsappTargetBooking = null;
+        }
+
+        function launchWhatsappDirect() {
+            const text = encodeURIComponent(document.getElementById("whatsappCustomerMessageBox").value);
+            const rawPhone = (whatsappTargetBooking?.customerPhone || "").replace(/\D/g, "");
+            const phonePrefix = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+            const url = phonePrefix ? `https://wa.me/${phonePrefix}?text=${text}` : `https://wa.me/?text=${text}`;
+            window.open(url, "_blank");
+        }
+
+        function openWhatsappDispatchModal() {
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const list = bookings.filter(b => !b.completed);
+            let lines = [`*JEEP® SHOWROOM — TEST DRIVE DISPATCH SHEET*`, `Generated: ${formatPrettyDate(todayStr)}`, ``];
+            if (list.length === 0) {
+                lines.push("No active test drives scheduled.");
+            } else {
+                list.forEach((b, idx) => {
+                    lines.push(`${idx + 1}. *${b.vehicleName}* — ${b.location} (${b.locationCorp || "BLR"})`);
+                    lines.push(`   Customer: ${b.customerName} | Slot: ${formatPrettyDate(b.date)} at ${formatPrettyTime(b.time)}`);
+                    lines.push(`   Sales Exec: ${b.bookedByName} [${b.status}]`);
+                });
+            }
+            document.getElementById("whatsappDispatchTextarea").value = lines.join("\n");
+            document.getElementById("whatsappDispatchModal").classList.remove("hidden");
+        }
+
+        function copyWhatsappTextarea(elementId) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.select();
+            document.execCommand("copy");
+            showToast("Copied to clipboard!", "📋");
+        }
+
+        async function toggleBookingCompleted(bookingId) {
+            const b = bookings.find(item => item.id === bookingId);
+            if (!b) return;
+            b.completed = !b.completed;
+            b.status = b.completed ? "Completed" : "Scheduled";
+            await persistAllState({ requiresAdmin: currentPortal === "backend" });
+            renderAll();
+            showToast(b.completed ? `Marked ${b.customerName}'s drive Done!` : "Reopened booking.", "✅");
+        }
+
+        async function deleteBooking(bookingId) {
+            bookings = bookings.filter(b => b.id !== bookingId);
+            const ok = await persistAllState({ requiresAdmin: true });
+            if (ok) {
+                renderAll();
+                showToast("Booking removed across all devices.", "🗑️");
+            }
+        }
+
+        function setScheduleFilter(filterKey) {
+            scheduleFilter = filterKey;
+            document.querySelectorAll(".sched-filter-btn").forEach(btn => {
+                const active = btn.dataset.filter === filterKey;
+                btn.className = active
+                    ? "sched-filter-btn px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-600 text-white"
+                    : "sched-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-indigo-50";
+            });
+            renderBookingsSchedule();
+        }
+
+        // RENDERING PIPELINE
+        function renderAll() {
+            renderHeaderAndUserBadges();
+            renderLiveFleetStrip();
+            renderVehicleSelectorGrid();
+            renderKpiCards();
+            renderSameLocationPanels();
+            renderBookingsSchedule();
+            renderAdminAllBookingsList();
+            renderAdminVehiclesList();
+            renderAdminUsersList();
+            renderVehicleColorPicker();
+        }
+
+        function renderHeaderAndUserBadges() {
+            const userSelect = document.getElementById("headerUserSelect");
+            if (userSelect) {
+                userSelect.innerHTML = users.map(u => `<option value="${u.id}" class="text-slate-900" ${u.id === activeUserId ? "selected" : ""}>${u.name}</option>`).join("");
+            }
+            const activeExec = users.find(u => u.id === activeUserId) || users[0];
+            const formBadge = document.getElementById("bookingFormUserBadge");
+            if (formBadge && activeExec) {
+                formBadge.textContent = `Booking as: ${activeExec.name}`;
+            }
+            const vehFilter = document.getElementById("scheduleVehicleFilter");
+            if (vehFilter) {
+                const prev = vehFilter.value || "ALL";
+                vehFilter.innerHTML = `<option value="ALL">All Jeep Vehicles (${vehicles.length})</option>` +
+                    vehicles.map(v => `<option value="${v.id}">${v.name}</option>`).join("");
+                vehFilter.value = vehicles.some(v => v.id === prev) ? prev : "ALL";
+            }
+        }
+
+        function renderLiveFleetStrip() {
+            const strip = document.getElementById("liveFleetStrip");
+            if (!strip) return;
+            const todayStr = new Date().toISOString().slice(0, 10);
+
+            strip.innerHTML = vehicles.map(v => {
+                const todayDrive = bookings.find(b => !b.completed && b.vehicleId === v.id && b.date === todayStr);
+                let statusDot = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>`;
+                let statusText = "At Showroom";
+                if (v.maintenance) {
+                    statusDot = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>`;
+                    statusText = "Maintenance";
+                } else if (todayDrive) {
+                    statusDot = `<span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>`;
+                    statusText = `${todayDrive.location} (${formatPrettyTime(todayDrive.time)})`;
+                }
+                return `
+                    <div class="shrink-0 px-3 py-1 rounded-xl bg-white/10 border border-white/15 flex items-center gap-2 text-xs">
+                        ${statusDot}
+                        <span class="font-extrabold text-white">${v.name}</span>
+                        <span class="text-indigo-200 text-[11px]">• ${statusText}</span>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderVehicleSelectorGrid() {
+            const grid = document.getElementById("vehicleSelectorGrid");
+            if (!grid) return;
+            const dateVal = document.getElementById("dateInput")?.value;
+            const timeVal = document.getElementById("timeInput")?.value;
+            const reqMins = timeToMinutes(timeVal);
+
+            grid.innerHTML = vehicles.map(v => {
+                const st = getVehicleThemeStyle(v.color);
+                const isSelected = v.id === selectedVehicleId;
+                const isBusy = dateVal && timeVal && bookings.some(b =>
+                    !b.completed &&
+                    b.vehicleId === v.id &&
+                    b.date === dateVal &&
+                    Math.abs(timeToMinutes(b.time) - reqMins) < 90
+                );
+
+                let badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Free</span>`;
+                if (v.maintenance) {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">Hold</span>`;
+                } else if (isBusy) {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Busy Slot</span>`;
+                }
+
+                return `
+                    <button type="button" onclick="selectVehicle('${v.id}')"
+                        class="text-left p-3 rounded-2xl border-2 transition ${st.bg} ${isSelected ? `${st.border} ring-2 ${st.ring} shadow-md` : "border-slate-200/80 hover:border-indigo-300"}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black text-slate-900 truncate">${v.name}</span>
+                            ${badgeHtml}
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-medium mt-0.5 truncate">${v.trim}</div>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function renderKpiCards() {
+            const exactGroups = analyzeExactLocationAndVehicleGroups();
+            document.getElementById("kpiTotalBookings").textContent = bookings.length;
+            document.getElementById("kpiExactMatches").textContent = exactGroups.length;
+            document.getElementById("kpiCompletedCount").textContent = bookings.filter(b => b.completed).length;
+            document.getElementById("kpiPostponedCount").textContent = bookings.filter(b => b.status === "Postponed").length;
+        }
+
+        function renderSameLocationPanels() {
+            const groups = analyzeExactLocationAndVehicleGroups();
+            const frontSection = document.getElementById("sameLocationAlertSection");
+            const frontContainer = document.getElementById("sameLocationCardsContainer");
+            const frontBadge = document.getElementById("sameLocationGroupBadge");
+            const adminContainer = document.getElementById("adminSameLocationList");
+
+            if (groups.length === 0) {
+                frontSection.classList.add("hidden");
+                if (adminContainer) {
+                    adminContainer.innerHTML = `<div class="p-4 rounded-2xl bg-slate-50 text-xs font-semibold text-slate-500">No duplicate Location + Vehicle bookings currently pending.</div>`;
+                }
+                return;
+            }
+
+            frontSection.classList.remove("hidden");
+            frontBadge.textContent = `${groups.length} Exact Match${groups.length > 1 ? "es" : ""}`;
+
+            const cardsHtml = groups.map(g => {
+                const first = g.items[0];
+                const second = g.items[1];
+                return `
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-black">📍 ${g.location}</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-black">🚙 ${g.vehicleName}</span>
+                            </div>
+                            <span class="text-[11px] font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">${g.timingBadge}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            ${g.items.map(item => `
+                                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                                    <div class="font-black text-slate-900">${item.customerName}</div>
+                                    <div class="text-slate-600">Exec: <strong>${item.bookedByName}</strong> • ${formatPrettyDate(item.date)} at ${formatPrettyTime(item.time)}</div>
+                                </div>
+                            `).join("")}
+                        </div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="openWhatsappCustomerModal('${second.id}', '${first.id}')"
+                                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                                💬 Request Customer (${second.customerName})
+                            </button>
+                            <button type="button" onclick="openPostponeModal('${second.id}')"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold">
+                                🕒 Postpone / Align Time
+                            </button>
+                            ${adminUnlocked ? `
+                                <button type="button" onclick="openMergeModal('${first.id}', '${second.id}')"
+                                    class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black">
+                                    🤝 Merge Two Drives
+                                </button>
+                            ` : `
+                                <button type="button" onclick="switchPortalMode('backend')"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">
+                                    🛡️ Admin Merge
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            frontContainer.innerHTML = cardsHtml;
+            if (adminContainer) adminContainer.innerHTML = cardsHtml;
+        }
+
+        function renderBookingsSchedule() {
+            const listEl = document.getElementById("bookingsScheduleList");
+            if (!listEl) return;
+
+            const vehFilter = document.getElementById("scheduleVehicleFilter")?.value || "ALL";
+            const matchedIds = new Set(analyzeExactLocationAndVehicleGroups().flatMap(g => g.items.map(i => i.id)));
+
+            const filtered = bookings.filter(b => {
+                if (vehFilter !== "ALL" && b.vehicleId !== vehFilter) return false;
+                if (scheduleFilter === "MATCHED") return matchedIds.has(b.id);
+                if (scheduleFilter === "UPCOMING") return !b.completed;
+                if (scheduleFilter === "COMPLETED") return b.completed;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-10 text-xs font-bold text-slate-400">No bookings match the selected filter.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(b => {
+                const vehObj = vehicles.find(v => v.id === b.vehicleId);
+                const st = getVehicleThemeStyle(vehObj?.color || "indigo");
+                const isExactMatch = matchedIds.has(b.id);
+
+                return `
+                    <div class="p-4 rounded-2xl border-2 transition ${b.completed ? "bg-slate-50/70 border-slate-200 opacity-75" : isExactMatch ? "bg-amber-50/40 border-amber-300 shadow-sm" : "bg-white border-slate-200/80 hover:border-indigo-200"}">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm sm:text-base font-black text-slate-900 ${b.completed ? "line-through" : ""}">${b.customerName}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${st.badge}">${b.vehicleName}</span>
+                                    ${isExactMatch ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">⚡ Same Area + Car</span>` : ""}
+                                    ${b.mergedWith ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white">🤝 Merged</span>` : ""}
+                                    ${b.status === "Postponed" ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">🕒 Postponed</span>` : ""}
+                                </div>
+                                <div class="text-xs text-slate-600 font-medium mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                                    <span>📍 <strong>${b.location}</strong> (${b.locationCorp || "BLR"})</span>
+                                    <span>📅 <strong>${formatPrettyDate(b.date)}</strong> at <strong>${formatPrettyTime(b.time)}</strong></span>
+                                    <span>👤 Booked by <strong>${b.bookedByName}</strong></span>
+                                </div>
+                                ${b.postponeHistory ? `<div class="text-[11px] text-rose-700 font-semibold mt-1">Rescheduled from ${b.postponeHistory.from} (${b.postponeHistory.reason})</div>` : ""}
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="toggleBookingCompleted('${b.id}')"
+                                    class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${b.completed ? "bg-slate-200 text-slate-700" : "bg-emerald-100 hover:bg-emerald-200 text-emerald-800"}">
+                                    ${b.completed ? "↩️ Reopen" : "✅ Done"}
+                                </button>
+                                <button type="button" onclick="openPostponeModal('${b.id}')"
+                                    class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+                                    🕒 Postpone
+                                </button>
+                                ${b.mergedWith ? `
+                                    <button type="button" onclick="unmergeBooking('${b.id}')"
+                                        class="px-2.5 py-1.5 rounded-xl bg-purple-100 text-purple-800 text-xs font-extrabold">
+                                        Unmerge
+                                    </button>
+                                ` : ""}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderAdminAllBookingsList() {
+            const container = document.getElementById("adminAllBookingsList");
+            if (!container) return;
+            if (bookings.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500">No bookings recorded yet.</div>`;
+                return;
+            }
+            container.innerHTML = bookings.map(b => `
+                <div class="p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                    <div class="text-xs">
+                        <span class="font-black text-slate-900 text-sm">${b.customerName}</span>
+                        <span class="ml-2 px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-extrabold">${b.vehicleName}</span>
+                        <div class="text-slate-600 mt-0.5">📍 ${b.location} • 📅 ${formatPrettyDate(b.date)} ${formatPrettyTime(b.time)} • Exec: ${b.bookedByName}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openPostponeModal('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Postpone</button>
+                        <button type="button" onclick="toggleBookingCompleted('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">${b.completed ? "Undo Done" : "Done"}</button>
+                        <button type="button" onclick="deleteBooking('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Delete</button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function renderAdminVehiclesList() {
+            const container = document.getElementById("adminVehiclesList");
+            const badge = document.getElementById("adminFleetCountBadge");
+            if (badge) badge.textContent = `${vehicles.length} Vehicles`;
+            if (!container) return;
+
+            container.innerHTML = vehicles.map(v => {
+                const st = getVehicleThemeStyle(v.color);
+                const confirming = pendingDeleteVehicleId === v.id;
+                return `
+                    <div class="p-3.5 rounded-2xl border-2 ${st.border} ${st.bg} flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${st.badge}">${v.name}</span>
+                                ${v.maintenance ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">MAINTENANCE HOLD</span>` : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">ACTIVE</span>`}
+                            </div>
+                            <div class="text-xs text-slate-600 font-medium mt-1">${v.trim}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="toggleVehicleMaintenance('${v.id}')"
+                                class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold text-slate-700 hover:bg-slate-100">
+                                ${v.maintenance ? "Set Active" : "Maintenance"}
+                            </button>
+                            ${confirming ? `
+                                <button type="button" onclick="confirmDeleteVehicle('${v.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black">Confirm</button>
+                                <button type="button" onclick="cancelDeleteVehicle()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Cancel</button>
+                            ` : `
+                                <button type="button" onclick="requestDeleteVehicle('${v.id}')" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold">Delete</button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderAdminUsersList() {
+            const container = document.getElementById("adminUsersList");
+            const badge = document.getElementById("adminUsersCountBadge");
+            if (badge) badge.textContent = `${users.length} Users`;
+            if (!container) return;
+
+            container.innerHTML = users.map(u => {
+                const confirming = pendingDeleteUserId === u.id;
+                return `
+                    <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-black text-slate-900">${u.name}</div>
+                            <div class="text-xs text-slate-500 font-medium">${u.role}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            ${confirming ? `
+                                <button type="button" onclick="confirmDeleteUser('${u.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black">Confirm</button>
+                                <button type="button" onclick="cancelDeleteUser()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Cancel</button>
+                            ` : `
+                                <button type="button" onclick="requestDeleteUser('${u.id}')" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold">Delete</button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function formatPrettyDate(isoDate) {
+            if (!isoDate) return "";
+            const todayStr = new Date().toISOString().slice(0, 10);
+            if (isoDate === todayStr) return "Today";
+            const d = new Date(isoDate + "T00:00:00");
+            return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        }
+
+        function formatPrettyTime(t24) {
+            if (!t24 || !t24.includes(":")) return t24 || "";
+            let [h, m] = t24.split(":").map(Number);
+            const ampm = h >= 12 ? "PM" : "AM";
+            h = h % 12 || 12;
+            return `${h}:${String(m).padStart(2, "0")} ${ampm}`;
+        }
+
+        function showToast(text, icon = "✅") {
+            const banner = document.getElementById("toastBanner");
+            document.getElementById("toastText").textContent = text;
+            document.getElementById("toastIcon").textContent = icon;
+            banner.classList.remove("hidden");
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => banner.classList.add("hidden"), 3200);
+        }
+
+        // Export handlers for inline HTML attributes
+        Object.assign(window, {
+            switchPortalMode,
+            closeAdminPinModal,
+            verifyAdminPinSubmit,
+            lockBackEndAndReturn,
+            setAdminTab,
+            handleUpdateAdminPin,
+            resetShowroomToDefaults,
+            handleActiveUserChange,
+            handleAddNewUser,
+            requestDeleteUser,
+            cancelDeleteUser,
+            confirmDeleteUser,
+            selectVehicleColor,
+            handleAddNewVehicle,
+            toggleVehicleMaintenance,
+            requestDeleteVehicle,
+            cancelDeleteVehicle,
+            confirmDeleteVehicle,
+            filterLocationByCorp,
+            openLocationDropdown,
+            handleLocationSearchInput,
+            selectDirectoryLocation,
+            enableManualLocationMode,
+            closeManualLocationMode,
+            syncManualLocation,
+            selectVehicle,
+            onBookingSlotOrLocationChange,
+            handleCreateBooking,
+            openMergeModal,
+            closeMergeModal,
+            handleConfirmMerge,
+            unmergeBooking,
+            openPostponeModal,
+            closePostponeModal,
+            applyPostponePreset,
+            handleConfirmPostpone,
+            openWhatsappCustomerModal,
+            closeWhatsappCustomerModal,
+            launchWhatsappDirect,
+            openWhatsappDispatchModal,
+            copyWhatsappTextarea,
+            toggleBookingCompleted,
+            deleteBooking,
+            setScheduleFilter,
+            renderBookingsSchedule,
+            saveAndConnectFirebase,
+            copyFirebaseDeployGuide
+        });
+
+        // Close location search dropdown if user clicks outside
+        document.addEventListener("click", (event) => {
+            const dropdown = document.getElementById("locationDropdownList");
+            const searchInp = document.getElementById("locationSearchInput");
+            if (!dropdown || dropdown.classList.contains("hidden")) return;
+            if (!dropdown.contains(event.target) && event.target !== searchInp) {
+                dropdown.classList.add("hidden");
+            }
+        });
+
+        // Boot application on DOM ready
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", initCloudBackend);
+        } else {
+            initCloudBackend();
+        }
+    </script>
+</body>
+</html>
