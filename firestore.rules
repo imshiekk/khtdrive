@@ -1,0 +1,313 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{uid}: PII-free team directory { uid, displayName, designation, role ('employee'|'admin'), active (bool), createdAt (timestamp), updatedAt (timestamp) }
+// - users_private/{uid}: Private user contact { uid, email, phone, updatedAt (timestamp) }
+// - vehicles/{vehicleId}: Demo fleet catalog { id, name, trim, color, maintenance, createdAt (timestamp), updatedAt (timestamp) }
+// - bookings/{bookingId}: Shared schedule (NO phone PII) { id, ownerId, bookedByName, customerName, hasPhone, location, locationCorp, date (YYYY-MM-DD), time (HH:MM), vehicleId, vehicleName, status, completed, mergedWithId, mergedWithCustomer, mergedWithExec, mergedRole, postponeFrom, postponeReason, notes, createdAt (timestamp), updatedAt (timestamp) }
+// - booking_contacts/{bookingId}: Private customer phone PII { bookingId, ownerId, customerPhone, updatedAt (timestamp) }
+// - roster/{rosterId}: Admin-managed showroom staff roster { id, name, role, createdAt (timestamp), updatedAt (timestamp) }
+//
+// Access Matrix:
+// - users/{uid}: get: owner or active member or admin; list: active member or admin; create: owner (role=='employee', active==false pending admin approval) or admin; update: owner (displayName/designation/updatedAt while active) or admin; delete: admin.
+// - users_private/{uid}: get: owner or admin; list: admin; create/update: owner (email immutable and verified); delete: admin.
+// - vehicles/{vehicleId}: get/list: active member or admin; create/update/delete: admin.
+// - bookings/{bookingId}: get/list: active member or admin (PII-free); create: active member or admin (ownerId==auth.uid, bookedByName matches profile, valid non-maintenance vehicle, initial Scheduled state, hasPhone matches contact doc); update: active owner (non-merged own booking, non-merge fields, valid non-maintenance vehicle on change) or admin (full control); delete: active owner (non-merged only) or admin.
+// - booking_contacts/{bookingId}: get/list: active owner (with ownerId filter) or admin; create: active member or admin (non-empty phone bound to matching booking with hasPhone==true via existsAfter/getAfter); update: active owner or admin; delete: active owner (non-merged booking only) or admin.
+// - roster/{rosterId}: get/list: active member or admin; create/update/delete: admin.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'imshiekk@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Fail-closed: caller must have an approved users/{uid} document with active == true (or be admin)
+    function isActiveMember() {
+      return isAdmin() || (
+        isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('active', false) == true
+      );
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidDateStr(d) {
+      return d is string
+        && d.matches("^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+    }
+
+    function isValidTimeStr(t) {
+      return t is string
+        && t.matches("^([01][0-9]|2[0-3]):[0-5][0-9]$");
+    }
+
+    function isValidVehicleRef(vehicleId, vehicleName, requireActive) {
+      return exists(/databases/$(database)/documents/vehicles/$(vehicleId))
+        && get(/databases/$(database)/documents/vehicles/$(vehicleId)).data.name == vehicleName
+        && (!requireActive || get(/databases/$(database)/documents/vehicles/$(vehicleId)).data.maintenance == false);
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'displayName', 'designation', 'role', 'active', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'displayName', 'designation', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.designation is string && data.designation.size() <= 100
+        && data.role in ['employee', 'admin']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return hasRequiredFields(['uid', 'email', 'phone', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'email', 'phone', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && data.phone is string && data.phone.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return hasRequiredFields(['id', 'name', 'trim', 'color', 'maintenance', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['id', 'name', 'trim', 'color', 'maintenance', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.trim is string && data.trim.size() <= 120
+        && data.color in ['indigo', 'emerald', 'cyan', 'rose', 'amber', 'purple', 'teal', 'orange']
+        && data.maintenance is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return hasRequiredFields([
+          'id', 'ownerId', 'bookedByName', 'customerName', 'hasPhone',
+          'location', 'locationCorp', 'date', 'time', 'vehicleId',
+          'vehicleName', 'status', 'completed', 'mergedWithId',
+          'mergedWithCustomer', 'mergedWithExec', 'mergedRole',
+          'postponeFrom', 'postponeReason', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'id', 'ownerId', 'bookedByName', 'customerName', 'hasPhone',
+          'location', 'locationCorp', 'date', 'time', 'vehicleId',
+          'vehicleName', 'status', 'completed', 'mergedWithId',
+          'mergedWithCustomer', 'mergedWithExec', 'mergedRole',
+          'postponeFrom', 'postponeReason', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.bookedByName is string && data.bookedByName.size() >= 1 && data.bookedByName.size() <= 100
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.hasPhone is bool
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 160
+        && data.locationCorp is string && data.locationCorp.size() <= 40
+        && isValidDateStr(data.date)
+        && isValidTimeStr(data.time)
+        && data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 80
+        && data.vehicleName is string && data.vehicleName.size() >= 1 && data.vehicleName.size() <= 100
+        && data.status in ['Scheduled', 'Completed', 'Postponed', 'Merged Route', 'Merged', 'Cancelled']
+        && data.completed is bool
+        && ((data.status == 'Completed') == data.completed)
+        && data.mergedWithId is string && data.mergedWithId.size() <= 80
+        && data.mergedWithCustomer is string && data.mergedWithCustomer.size() <= 120
+        && data.mergedWithExec is string && data.mergedWithExec.size() <= 100
+        && data.mergedRole in ['', 'primary', 'secondary']
+        && data.postponeFrom is string && data.postponeFrom.size() <= 80
+        && data.postponeReason is string && data.postponeReason.size() <= 240
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookingContact(data) {
+      return hasRequiredFields(['bookingId', 'ownerId', 'customerPhone', 'updatedAt'])
+        && hasOnlyAllowedFields(['bookingId', 'ownerId', 'customerPhone', 'updatedAt'])
+        && data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 80
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.customerPhone is string && data.customerPhone.size() >= 1 && data.customerPhone.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRosterMember(data) {
+      return hasRequiredFields(['id', 'name', 'role', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['id', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.role is string && data.role.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidUser(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && ((isOwner(uid)
+            && request.auth.token.email_verified == true
+            && request.resource.data.role == 'employee'
+            && request.resource.data.active == false)
+          || isAdmin());
+      allow update: if isValidUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && (isAdmin()
+          || (isOwner(uid)
+            && isActiveMember()
+            && areImmutableFieldsUnchanged(['role', 'active', 'displayName'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['designation', 'updatedAt'])));
+      allow delete: if isAdmin();
+    }
+
+    match /users_private/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && isValidUserPrivate(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && request.auth.token.email_verified == true
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isOwner(uid)
+        && isValidUserPrivate(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get, list: if isActiveMember();
+      allow create: if isAdmin()
+        && isValidVehicle(request.resource.data)
+        && request.resource.data.id == vehicleId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidVehicle(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get, list: if isActiveMember();
+      allow create: if isActiveMember()
+        && isValidBooking(request.resource.data)
+        && request.resource.data.id == bookingId
+        && request.resource.data.ownerId == request.auth.uid
+        && (isAdmin()
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && request.resource.data.bookedByName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName))
+        && request.resource.data.status == 'Scheduled'
+        && request.resource.data.completed == false
+        && request.resource.data.mergedWithId == ''
+        && request.resource.data.mergedWithCustomer == ''
+        && request.resource.data.mergedWithExec == ''
+        && request.resource.data.mergedRole == ''
+        && request.resource.data.postponeFrom == ''
+        && request.resource.data.postponeReason == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidVehicleRef(request.resource.data.vehicleId, request.resource.data.vehicleName, !isAdmin())
+        && (request.resource.data.hasPhone == existsAfter(/databases/$(database)/documents/booking_contacts/$(bookingId)));
+      allow update: if isActiveMember()
+        && isValidBooking(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'bookedByName', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && (isAdmin()
+          || (resource.data.ownerId == request.auth.uid
+            && resource.data.mergedWithId == ''
+            && request.resource.data.status in ['Scheduled', 'Completed', 'Postponed', 'Cancelled']
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['vehicleId', 'vehicleName'])
+              || isValidVehicleRef(request.resource.data.vehicleId, request.resource.data.vehicleName, true))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'customerName', 'hasPhone', 'location', 'locationCorp',
+              'date', 'time', 'vehicleId', 'vehicleName',
+              'status', 'completed', 'postponeFrom', 'postponeReason',
+              'notes', 'updatedAt'
+            ])
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hasPhone'])
+              || (request.resource.data.hasPhone == existsAfter(/databases/$(database)/documents/booking_contacts/$(bookingId))))));
+      allow delete: if isAdmin()
+        || (isActiveMember()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.mergedWithId == ''
+          && !existsAfter(/databases/$(database)/documents/booking_contacts/$(bookingId)));
+    }
+
+    match /booking_contacts/{bookingId} {
+      allow get, list: if isAdmin() || (isActiveMember() && resource.data.ownerId == request.auth.uid);
+      allow create: if isActiveMember()
+        && isValidBookingContact(request.resource.data)
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookings/$(bookingId))
+        && getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data.hasPhone == true;
+      allow update: if isActiveMember()
+        && isValidBookingContact(request.resource.data)
+        && areImmutableFieldsUnchanged(['bookingId', 'ownerId'])
+        && request.resource.data.updatedAt == request.time
+        && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow delete: if isAdmin()
+        || (isActiveMember()
+          && resource.data.ownerId == request.auth.uid
+          && (!exists(/databases/$(database)/documents/bookings/$(bookingId))
+            || get(/databases/$(database)/documents/bookings/$(bookingId)).data.mergedWithId == '')
+          && (!existsAfter(/databases/$(database)/documents/bookings/$(bookingId))
+            || getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data.hasPhone == false));
+    }
+
+    match /roster/{rosterId} {
+      allow get, list: if isActiveMember();
+      allow create: if isAdmin()
+        && isValidRosterMember(request.resource.data)
+        && request.resource.data.id == rosterId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidRosterMember(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
