@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "PII-free showroom team directory record for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Employee display name shown on bookings.",
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "description": "Role or job title at the dealership.",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Authorization role ('employee' or 'admin').",
+          "maxLength": 20
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the team member is approved and active (defaults to false pending admin approval for non-admins)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "designation", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "Private User Contact",
+      "description": "Private contact details visible only to the user and showroom admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email address.",
+          "maxLength": 320
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional employee mobile number.",
+          "maxLength": 30
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Demo Vehicle",
+      "description": "Showroom demo vehicle managed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique vehicle ID matching document ID.",
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "description": "Vehicle model display name.",
+          "maxLength": 100
+        },
+        "trim": {
+          "type": "string",
+          "description": "Trim or transmission subtitle.",
+          "maxLength": 120
+        },
+        "color": {
+          "type": "string",
+          "description": "UI badge theme key.",
+          "maxLength": 20
+        },
+        "maintenance": {
+          "type": "boolean",
+          "description": "Whether the vehicle is on maintenance hold."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when updated."
+        }
+      },
+      "required": ["id", "name", "trim", "color", "maintenance", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Test Drive Booking",
+      "description": "Live shared test drive schedule entry without customer phone PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique booking ID matching document ID.",
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the employee who booked the drive.",
+          "maxLength": 128
+        },
+        "bookedByName": {
+          "type": "string",
+          "description": "Display name of the employee who booked the drive (bound to users/{uid}.displayName).",
+          "maxLength": 100
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "maxLength": 120
+        },
+        "hasPhone": {
+          "type": "boolean",
+          "description": "Whether a private contact record exists in booking_contacts."
+        },
+        "location": {
+          "type": "string",
+          "description": "Test drive ward, locality, or custom area.",
+          "maxLength": 160
+        },
+        "locationCorp": {
+          "type": "string",
+          "description": "Corporation or district code (e.g., BCCC, BNCC, BSCC, BECC, BWCC, District, Custom).",
+          "maxLength": 40
+        },
+        "date": {
+          "type": "string",
+          "description": "Scheduled date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "time": {
+          "type": "string",
+          "description": "Scheduled time in HH:MM 24-hour format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "vehicleId": {
+          "type": "string",
+          "description": "Assigned demo vehicle ID.",
+          "maxLength": 80
+        },
+        "vehicleName": {
+          "type": "string",
+          "description": "Assigned demo vehicle display name.",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Booking lifecycle status.",
+          "maxLength": 40
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the test drive has been completed (must equal status == 'Completed')."
+        },
+        "mergedWithId": {
+          "type": "string",
+          "description": "Partner booking ID if merged.",
+          "maxLength": 80
+        },
+        "mergedWithCustomer": {
+          "type": "string",
+          "description": "Partner customer name if merged.",
+          "maxLength": 120
+        },
+        "mergedWithExec": {
+          "type": "string",
+          "description": "Partner sales executive name if merged.",
+          "maxLength": 100
+        },
+        "mergedRole": {
+          "type": "string",
+          "description": "Merge role ('', 'primary', or 'secondary').",
+          "maxLength": 20
+        },
+        "postponeFrom": {
+          "type": "string",
+          "description": "Previous slot summary when postponed.",
+          "maxLength": 80
+        },
+        "postponeReason": {
+          "type": "string",
+          "description": "Reason for rescheduling.",
+          "maxLength": 240
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional showroom coordination note.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when booked."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "id", "ownerId", "bookedByName", "customerName", "hasPhone",
+        "location", "locationCorp", "date", "time", "vehicleId",
+        "vehicleName", "status", "completed", "mergedWithId",
+        "mergedWithCustomer", "mergedWithExec", "mergedRole",
+        "postponeFrom", "postponeReason", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "BookingContact": {
+      "title": "Booking Customer Contact",
+      "description": "Private customer phone number linked to a booking, visible only to the booking owner and admin.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "description": "Booking ID matching document ID.",
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the booking owner.",
+          "maxLength": 128
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Non-empty customer mobile number.",
+          "maxLength": 30
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": ["bookingId", "ownerId", "customerPhone", "updatedAt"]
+    },
+    "RosterMember": {
+      "title": "Showroom Roster Member",
+      "description": "Admin-managed showroom staff entry for reference before or alongside Google sign-in.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Roster member ID matching document ID.",
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "description": "Employee full name.",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Job title or designation.",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": ["id", "name", "role", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "PII-free authenticated team profiles."
+    },
+    "/users_private/{uid}": {
+      "schema": "UserPrivate",
+      "description": "Owner-and-admin private user contact details."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": "Vehicle",
+      "description": "Showroom demo vehicle fleet catalog managed by Admin."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Real-time shared test drive schedule without phone PII."
+    },
+    "/booking_contacts/{bookingId}": {
+      "schema": "BookingContact",
+      "description": "Customer phone PII visible only to booking owner and Admin."
+    },
+    "/roster/{rosterId}": {
+      "schema": "RosterMember",
+      "description": "Admin-managed showroom staff roster."
+    }
+  }
+}
