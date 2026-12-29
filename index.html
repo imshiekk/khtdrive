@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jeep® DriveHub — Test Drive & Fleet Coordination</title>
+    <meta name="description" content="Dealership test drive booking, live schedule, and fleet coordination for sales executives and admins.">
+    <meta name="theme-color" content="#4338ca">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DriveHub">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon-192.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
@@ -22,8 +31,8 @@
 <body class="min-h-screen bg-gradient-to-br from-indigo-100 via-fuchsia-50 to-amber-100 text-slate-800 selection:bg-indigo-600 selection:text-white">
 
     <!-- VIBRANT TOP HEADER BAR -->
-    <header class="sticky top-0 z-40 bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 text-white shadow-xl border-b border-white/15">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+    <header class="relative md:sticky top-0 z-40 bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 text-white shadow-xl border-b border-white/15">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
             <!-- Brand Identity -->
             <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 text-slate-950 font-black text-base flex items-center justify-center shadow-lg ring-2 ring-white/40">
@@ -55,6 +64,12 @@
                         <span id="adminNewBookingBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">0</span>
                     </button>
                 </div>
+
+                <!-- Install App Button (auto-hidden when already installed) -->
+                <button id="btnInstallApp" type="button" onclick="handleInstallAppClick()"
+                    class="px-3 py-2 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs sm:text-sm shadow-md flex items-center gap-1.5 transition">
+                    <span>📲</span> Install App
+                </button>
 
                 <!-- Google Auth Status / Button -->
                 <div id="authHeaderControl" class="flex items-center gap-2">
@@ -647,6 +662,27 @@
                 <button type="button" onclick="copyWhatsappTextarea('whatsappDispatchTextarea')"
                     class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs">📋 Copy for Showroom Group</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 5. INSTALL APP MODAL (iOS Safari / Manual Install Guide) -->
+    <div id="installAppModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-indigo-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <img src="./icon-192.png" alt="DriveHub icon" class="w-12 h-12 rounded-2xl shadow-md">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">Install Jeep® DriveHub</h3>
+                        <p class="text-xs text-slate-500 font-medium">Runs full-screen like a native app</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeInstallAppModal()" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+            </div>
+            <div id="installModalSteps" class="space-y-2.5 text-xs sm:text-sm text-slate-700 bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4"></div>
+            <button type="button" onclick="closeInstallAppModal()"
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shadow">
+                Got it
+            </button>
         </div>
     </div>
 
@@ -2656,8 +2692,87 @@
             window.__toastTimer = setTimeout(() => banner.classList.add("hidden"), 3800);
         }
 
+        // PWA Install & Service Worker Lifecycle
+        let deferredInstallPrompt = null;
+
+        function isRunningStandalone() {
+            return window.matchMedia("(display-mode: standalone)").matches
+                || window.navigator.standalone === true;
+        }
+
+        function updateInstallButtonVisibility() {
+            const btn = document.getElementById("btnInstallApp");
+            if (!btn) return;
+            if (isRunningStandalone()) {
+                btn.classList.add("hidden");
+            } else {
+                btn.classList.remove("hidden");
+            }
+        }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateInstallButtonVisibility();
+        });
+
+        window.addEventListener("appinstalled", () => {
+            deferredInstallPrompt = null;
+            updateInstallButtonVisibility();
+            showToast("DriveHub installed on your home screen!", "📲");
+        });
+
+        async function handleInstallAppClick() {
+            if (isRunningStandalone()) {
+                showToast("DriveHub is already installed!", "✅");
+                return;
+            }
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                if (choice?.outcome === "accepted") {
+                    showToast("Installing Jeep® DriveHub...", "📲");
+                }
+                updateInstallButtonVisibility();
+                return;
+            }
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            const stepsEl = document.getElementById("installModalSteps");
+            if (stepsEl) {
+                stepsEl.innerHTML = isIOS
+                    ? `
+                        <div class="font-black text-indigo-950">iPhone / iPad (Safari):</div>
+                        <div>1. Tap the <strong>Share</strong> icon (square with arrow ↑) at the bottom of Safari.</div>
+                        <div>2. Scroll down and tap <strong>Add to Home Screen</strong>.</div>
+                        <div>3. Tap <strong>Add</strong> — DriveHub will appear on your home screen!</div>
+                    `
+                    : `
+                        <div class="font-black text-indigo-950">Android / Desktop (Chrome or Edge):</div>
+                        <div>1. Tap the <strong>Menu (⋮)</strong> button in the top-right corner of your browser.</div>
+                        <div>2. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</div>
+                        <div>3. Tap <strong>Install</strong> — DriveHub will open full-screen like a native app!</div>
+                    `;
+            }
+            document.getElementById("installAppModal")?.classList.remove("hidden");
+        }
+
+        function closeInstallAppModal() {
+            document.getElementById("installAppModal")?.classList.add("hidden");
+        }
+
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch((err) => {
+                    console.warn("SW registration skipped:", err);
+                });
+            });
+        }
+
         // Export handlers for inline HTML attributes
         Object.assign(window, {
+            handleInstallAppClick,
+            closeInstallAppModal,
             handleSignIn,
             handleSignOut,
             switchPortalMode,
@@ -2719,6 +2834,8 @@
                 dropdown.classList.add("hidden");
             }
         });
+
+        updateInstallButtonVisibility();
 
         if (document.readyState === "loading") {
             document.addEventListener("DOMContentLoaded", initApp);

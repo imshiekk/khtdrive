@@ -23,7 +23,13 @@ const MIME_TYPES = {
 
 const ALLOWED_PUBLIC_FILES = new Set([
   "/index.html",
-  "/firebase-applet-config.json"
+  "/firebase-applet-config.json",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/icon.svg"
 ]);
 
 const server = http.createServer((req, res) => {
@@ -35,7 +41,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  let target = reqPath === "/" ? "/index.html" : reqPath;
+  let target = reqPath === "/" ? "/index.html" : (reqPath === "/favicon.ico" ? "/icon.svg" : reqPath);
   if (!ALLOWED_PUBLIC_FILES.has(target)) {
     // Single-page app fallback for unknown routes without file extensions
     if (!path.extname(target)) {
@@ -61,9 +67,13 @@ const server = http.createServer((req, res) => {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    const base = path.basename(filePath);
+    const cacheHeader = (ext === ".html" || base === "sw.js" || base === "firebase-applet-config.json")
+      ? "no-cache"
+      : "public, max-age=3600";
     res.writeHead(200, {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300",
+      "Cache-Control": cacheHeader,
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "strict-origin-when-cross-origin"
     });
